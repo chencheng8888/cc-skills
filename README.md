@@ -1,0 +1,57 @@
+# cc-skills
+
+一套面向 AI Coding Agent 的 **SDD（规格驱动开发）+ 分层 TDD** 研发闭环技能集，零第三方依赖，兼容 `npx skills add` 单装或全装。
+
+## 设计原则
+
+- **全显式调用（`disable-model-invocation: true`）**：零常驻上下文消耗，不与日常对话或其他 skill 抢触发，按 `/i-want` → `/plan-it` → `/do-it` → `/double-check` → `/never-again` 显式推进。
+- **本地工作目录协议 + 轻量脚本门禁**：5 个 skill 共享 `.specs/<slug>/`（自动加入 `.gitignore`，与项目正式 `docs/` 解耦），由内置的零依赖 Python 3 标准库脚本 `scripts/spec_state.py` 负责建目录、门禁校验、状态流转与安全归档，跨会话、跨客户端无缝接力。
+- **三层渐进披露**：`SKILL.md` 保持精干聚焦核心流程与反偷懒护栏，文档模板与细则拆至各自 `references/` 按需加载。
+- **多语言自适应**：指令采用精炼英文编写，所有交互提问与生成的 `.specs/` 文档自动跟随用户当前对话语言。
+
+## 5 步研发闭环
+
+```text
+/i-want  →  /plan-it  →  /do-it  →  /double-check  →  /never-again
+```
+
+| Skill | 作用 | 核心机制 | 产物 |
+| :--- | :--- | :--- | :--- |
+| **`i-want`** | 澄清模糊需求、探索边界 | 静默查代码；**规模熔断**（大系统先拆 `.specs/roadmap.md`）；每次 1 题 + 原生选择交互；决策过滤器（砍碎节，默认值入清单）；自动落盘 | `.specs/<slug>/spec.md`<br>（可选 `.specs/roadmap.md`） |
+| **`plan-it`** | 深模块设计 + 拆解施工单 | 门禁校验 `spec_approved`；深模块与真实 Seam 设计；Kiro 风格垂直切片任务单（绑定 AC 覆盖与验证级别） | `.specs/<slug>/design.md`<br>`.specs/<slug>/tasks.md` |
+| **`do-it`** | 分层验证编码、勾完任务 | 直读 Seam 不重复问；分层测试（核心真红绿 / 胶水禁 mock 自嗨 / I/O 必配集成）；表驱动规范；禁改题、禁吞错；2~3 次卡壳熔断；全量校验 + 清残留 | 代码与测试<br>已勾选的 `tasks.md` |
+| **`double-check`** | 双轴独立审查 + 确认修复 | 自动读 `spec.md`/`design.md`（无 `.specs/` 优雅降级单跑工程轴）；双轴并行新上下文子 Agent；无具体反例不报问题；**严格先报不修**，确认后再红绿修复并核销 | `.specs/<slug>/review.md`<br>逐项核销表 |
+| **`never-again`** | 左移自动护栏 + 精干文档 + 归档 | 读 `.specs/<slug>/` 盘点；**护栏硬度阶梯**（类型 → Lint/CI → 测试 → 文档）；允许零新增直接归档；防 `AGENTS.md` 膨胀；安全移入归档区 | 自动护栏 / 就地修订的文档<br>`.specs/archive/<日期-slug>/` |
+
+## `.specs/` 目录协议
+
+```text
+.specs/                           # 自动写入 .gitignore，不污染团队仓库
+├── roadmap.md                    # 仅大系统触发规模熔断时生成
+├── <slug>/                       # 当前进行中的单个聚焦模块
+│   ├── meta.json                 # 状态机：spec_draft → ... → ready_to_archive
+│   ├── spec.md                   # i-want 产出
+│   ├── design.md                 # plan-it 产出（极简改动可跳过）
+│   ├── tasks.md                  # plan-it 产出，do-it 实时勾选 [x]
+│   └── review.md                 # double-check 产出与核销
+└── archive/
+    └── <YYYYMMDD>-<slug>/        # never-again 安全归档（绝不 rm -rf）
+```
+
+## 安装
+
+推送到 GitHub 后，可通过社区标准命令安装全套或单个 skill：
+
+```bash
+npx skills add <your-github-username>/cc-skills
+```
+
+也可以直接将 `skills/` 下对应目录复制到本地 Agent 的 skills 目录使用（每个 skill 目录均完全自包含）。
+
+## 开发自检
+
+本仓库包含针对 `spec_state.py` 生命周期门禁、5 份脚本副本一致性、frontmatter 合法性与内部引用链接完整性的自动化测试（零第三方依赖）：
+
+```bash
+python3 -m unittest discover -s tests -v
+```
