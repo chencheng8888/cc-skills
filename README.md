@@ -40,10 +40,10 @@
 
 ## 安装
 
-推送到 GitHub 后，可通过社区标准命令安装全套或单个 skill：
+可通过社区标准命令安装全套或单个 skill：
 
 ```bash
-npx skills add <your-github-username>/cc-skills
+npx skills add chencheng8888/cc-skills
 ```
 
 也可以直接将 `skills/` 下对应目录复制到本地 Agent 的 skills 目录使用（每个 skill 目录均完全自包含）。
