@@ -1,6 +1,8 @@
 # Review Template (`.specs/<slug>/review.md`)
 
-Keep `- **Status**: OPEN` / `FIXED` / `SKIPPED` / `WONTFIX` intact so `scripts/spec_state.py` can reliably detect unresolved findings before archiving.
+**Language rule**: Translate every heading, table header, and field label into the user's conversation language (keep only code identifiers, file paths, and standard abbreviations like `AC-1`/`Lean` in English). Never mix English template labels into a Chinese document (e.g., use `审查报告`、`改动摘要`、`轴 A：需求契约审查`、`轴 B：工程与精简审查`、`状态`、`严重度`、`现状说明`、`问题与影响`、`最小修复建议`、`结论`、`核销汇总`).
+
+**Machine-parsed status marker**: Keep the status bullet format `- **Status**: OPEN|FIXED|SKIPPED|WONTFIX` (English) or `- **状态**：待修复|已修复|已跳过|不修复` (Chinese) so `scripts/spec_state.py` accurately tracks unresolved findings before archiving.
 
 ```markdown
 # Review: <Feature / Branch Title>
@@ -23,7 +25,7 @@ Keep `- **Status**: OPEN` / `FIXED` / `SKIPPED` / `WONTFIX` intact so `scripts/s
 ### 2. <Short finding title> (`path/to/file:L40-L52`)
 - **Status**: OPEN
 - **Severity**: Must fix | Should fix | Nice to have
-- **Category**: Bug | Safety | Concurrency | Missing Test | Performance | Lean | Standard
+- **Category**: Bug | Safety | Concurrency | Missing Test | Performance | Craft | Lean | Standard
 - **What this is**: <1–2 plain sentences.>
 - **Problem & impact**: <Concrete triggering case or verified dead/redundant code, and consequence if skipped.>
 - **Recommended fix**: <Smallest root-cause fix; prefer deleting or reusing existing helpers.>

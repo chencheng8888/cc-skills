@@ -19,25 +19,26 @@ If the gate passes, read `.specs/<slug>/spec.md`, `design.md` (if present), and 
 ```bash
 python3 <skill-dir>/scripts/spec_state.py transition in_progress --slug <slug>
 ```
-Use the seams and verification tiers already pinned in `design.md` and `tasks.md` — do not re-ask the user where to test unless real code contradicts the plan.
+Load [references/principles.md](references/principles.md) and **only the domain craft guide(s) relevant to the active tasks** ([references/craft/frontend-ui.md](references/craft/frontend-ui.md) for UI changes, [references/craft/backend-api.md](references/craft/backend-api.md) for backend/API changes). Follow the seams, UI/API anchors, and verification tiers already pinned in `design.md` and `tasks.md` — do not re-ask the user where to test unless real code contradicts the plan.
 
 ### 2. Execute tasks in planned order
 - **Default scope**: Work through all remaining `- [ ]` tasks in order (or only the subset/milestone the user explicitly specified, e.g. `/do-it M1`).
-- **Stay scoped & lean**: Reuse existing repo helpers and conventions; do not add speculative abstractions, refactor unrelated code, or auto-run `git commit`.
+- **Stay scoped & lean**: Reuse existing repo helpers and conventions; subtract dead code/legacy callers in the same wave when replacing an internal API (`P4`); do not add speculative abstractions, refactor unrelated code, or auto-run `git commit`.
 - **Update progress live**: Immediately mark each completed task `- [x]` in `.specs/<slug>/tasks.md` once its verification passes.
 
-### 3. Verify by code tier (no dogmatic testing)
+### 3. Verify by code tier (prove it works against real artifacts)
 Consult [references/testing-rules.md](references/testing-rules.md) for detailed patterns and anti-patterns. Core rules:
 - **Core logic / state / validation / bug fixes (`TDD`)**: Run a genuine **Red → Green → Refactor** loop. Red must fail on an assertion for missing behavior (never a syntax/import error).
 - **Pure wiring / glue / route registration (`Integration` / `Build-Smoke`)**: Never write mock-heavy tautological unit tests; cover with type checks and upper-level integration tests.
-- **Cross-module & real I/O boundaries (DB, HTTP, filesystem)**: Pair with real integration tests (e.g., local DB, `httptest.Server`) rather than mocks that create a green illusion.
+- **Cross-module & real I/O boundaries (DB, HTTP, filesystem)**: Pair with real integration tests (e.g., local DB, `httptest.Server`) rather than mocks that create a green illusion (`P6`).
+- **User-facing UI (`Visual-Smoke`)**: When a browser tool is available, run the app and inspect real rendered views (desktop + narrow viewport, key interactive & empty/loading/error states, zero console errors) per [references/craft/frontend-ui.md](references/craft/frontend-ui.md). If unavailable, log `Visual-Smoke: Unrun` explicitly in the final report.
 - **Table-driven tests**: Use table-driven tests when multiple input/output/error cases share one entry point and assertion shape; keep multi-step workflows as separate named scenario tests.
 - **Cover edge & failure cases**: Never stop at the happy path; test empty/zero/boundary/error/idempotency cases from `spec.md`. Assert external behavior, not internal call counts.
 
 ### 4. Enforce hard engineering guardrails
 - **No test cheating**: Never force green by weakening assertions, deleting failing edge cases, or changing expected values to match buggy output.
 - **No defensive error swallowing**: Never silence failures with empty `catch`, ignored errors, or fake fallback values; propagate or return explicit errors per `spec.md`.
-- **Stop-Loss Circuit Breaker**: If the same error or failing test resists **2–3 fix attempts**, OR you discover that the real codebase contradicts `design.md`/`tasks.md`, **stop immediately**. Report the exact root cause or conflict to the user instead of piling on fragile patches or silently inventing a workaround.
+- **Attack the Premise & Stop-Loss Circuit Breaker (`P5`)**: If the same error or failing test resists **2 attempts built on the same assumption**, stop patching symptoms — explicitly write down and test the underlying premise to locate the root cause. If **2–3 attempts** still fail OR you discover that the real codebase contradicts `design.md`/`tasks.md`, **stop immediately** and report the verified root cause or conflict to the user.
 
 ### 5. Full verification & cleanup
 After finishing the target tasks:

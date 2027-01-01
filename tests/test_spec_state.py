@@ -13,6 +13,12 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CANONICAL_SCRIPT = REPO_ROOT / "skills" / "i-want" / "scripts" / "spec_state.py"
 SKILL_NAMES = ("i-want", "plan-it", "do-it", "double-check", "never-again")
+CRAFT_SKILL_NAMES = ("plan-it", "do-it", "double-check")
+SHARED_GUIDES = (
+    ("references/principles.md", 120),
+    ("references/craft/frontend-ui.md", 160),
+    ("references/craft/backend-api.md", 160),
+)
 
 
 def run_cli(root: Path, *args: str) -> tuple[int, dict]:
@@ -186,6 +192,37 @@ class TestSpecStateLifecycle(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(data["task"]["slug"], "feat-a")
 
+    def test_review_status_supports_localized_chinese_and_english_markers(self) -> None:
+        # 回归测试：本地化后的中文审查状态标记必须被归档门禁准确识别
+        cases = [
+            ("- **状态**：待修复\n", 1, 0),
+            ("- **状态**: 未修复\n", 1, 0),
+            ("- **状态**：OPEN\n", 1, 0),
+            ("- **状态**：已修复\n- **状态**：已跳过\n- **状态**：不修复\n", 0, 3),
+            ("- **Status**: OPEN\n- **Status**: FIXED\n", 1, 1),
+        ]
+        for idx, (content, expected_open, expected_resolved) in enumerate(cases):
+            slug = f"loc-review-{idx}"
+            with self.subTest(slug=slug, content=content.strip()):
+                rc, _ = run_cli(self.root, "init", slug)
+                self.assertEqual(rc, 0)
+                task_dir = self.root / ".specs" / slug
+                (task_dir / "review.md").write_text(content, encoding="utf-8")
+
+                rc, data = run_cli(self.root, "status", "--slug", slug)
+                self.assertEqual(rc, 0)
+                self.assertEqual(
+                    data["active"][0]["review_progress"],
+                    {"open": expected_open, "resolved": expected_resolved},
+                )
+
+                rc_gate, gate_data = run_cli(self.root, "gate", "archive", "--slug", slug)
+                if expected_open > 0:
+                    self.assertEqual(rc_gate, 1)
+                    self.assertTrue(gate_data["requires_confirmation"])
+                else:
+                    self.assertEqual(rc_gate, 0)
+
 
 class TestRepositorySkillInvariants(unittest.TestCase):
     """仓库级左移护栏：确保 5 个 skill 的副本脚本、frontmatter 和内部引用始终一致有效。"""
@@ -230,6 +267,42 @@ class TestRepositorySkillInvariants(unittest.TestCase):
                     self.assertTrue(
                         resolved.exists(),
                         f"{name}/SKILL.md links to missing target '{target}'",
+                    )
+
+    def test_all_templates_enforce_full_localization(self) -> None:
+        # 回归测试：防止英文模板壳子套中文正文的中英混杂问题复发
+        templates = (
+            REPO_ROOT / "skills" / "i-want" / "references" / "spec-template.md",
+            REPO_ROOT / "skills" / "plan-it" / "references" / "design-template.md",
+            REPO_ROOT / "skills" / "plan-it" / "references" / "tasks-template.md",
+            REPO_ROOT / "skills" / "double-check" / "references" / "review-template.md",
+        )
+        for tpl in templates:
+            with self.subTest(template=str(tpl.relative_to(REPO_ROOT))):
+                text = tpl.read_text(encoding="utf-8")
+                self.assertIn("Translate every heading, table header, and field label", text)
+
+    def test_shared_principles_and_craft_guides_stay_in_sync_and_lean(self) -> None:
+        # 左移护栏：确保按需加载的通用原则与领域手艺卡在各 skill 间保持字节级一致且不过度膨胀
+        canonical_skill = CRAFT_SKILL_NAMES[0]
+        for rel_path, max_lines in SHARED_GUIDES:
+            canonical_path = REPO_ROOT / "skills" / canonical_skill / rel_path
+            self.assertTrue(canonical_path.is_file(), f"Missing canonical guide {canonical_path}")
+            canonical_bytes = canonical_path.read_bytes()
+            line_count = len(canonical_path.read_text(encoding="utf-8").splitlines())
+            self.assertLessEqual(
+                line_count,
+                max_lines,
+                f"{rel_path} is {line_count} lines (limit {max_lines}); keep guides lean.",
+            )
+            for skill in CRAFT_SKILL_NAMES[1:]:
+                copy_path = REPO_ROOT / "skills" / skill / rel_path
+                with self.subTest(guide=rel_path, skill=skill):
+                    self.assertTrue(copy_path.is_file(), f"Missing guide copy {copy_path}")
+                    self.assertEqual(
+                        copy_path.read_bytes(),
+                        canonical_bytes,
+                        f"{copy_path} drifted from {canonical_path}",
                     )
 
 

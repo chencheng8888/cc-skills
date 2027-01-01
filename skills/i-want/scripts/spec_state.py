@@ -36,10 +36,14 @@ VALID_STATUSES = (
 SLUG_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 TASK_CHECKED_RE = re.compile(r"^\s*[-*]\s+\[[xX]\]\s+", re.MULTILINE)
 TASK_UNCHECKED_RE = re.compile(r"^\s*[-*]\s+\[\s\]\s+", re.MULTILINE)
-# 审查发现项的状态标记，供 double-check 回写与 never-again 归档前门禁解析
-REVIEW_OPEN_RE = re.compile(r"^\s*-\s+\*\*Status\*\*:\s*OPEN\b", re.MULTILINE | re.IGNORECASE)
+# 审查发现项的状态标记，同时兼容中英文标签与全/半角冒号，供 double-check 回写与归档门禁解析
+REVIEW_OPEN_RE = re.compile(
+    r"^\s*[-*]\s+\*\*(?:Status|状态)\*\*\s*[:：]\s*(?:OPEN\b|待修复|未修复)",
+    re.MULTILINE | re.IGNORECASE,
+)
 REVIEW_RESOLVED_RE = re.compile(
-    r"^\s*-\s+\*\*Status\*\*:\s*(?:FIXED|SKIPPED|WONTFIX)\b", re.MULTILINE | re.IGNORECASE
+    r"^\s*[-*]\s+\*\*(?:Status|状态)\*\*\s*[:：]\s*(?:(?:FIXED|SKIPPED|WONTFIX)\b|已修复|已跳过|不修复)",
+    re.MULTILINE | re.IGNORECASE,
 )
 
 

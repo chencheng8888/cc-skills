@@ -2,6 +2,8 @@
 
 Keep every task concrete, checkable, and mapped to Spec acceptance criteria so `do-it` can check off `- [x]` as it progresses.
 
+**Language rule**: Translate every heading, table header, and field label into the user's conversation language (keep only code identifiers, file paths, commands, and standard tags like `AC-1`/`TDD` in English). Never mix English template labels into a Chinese document (e.g., use `任务清单`、`里程碑 1`、`目标`、`涉及文件`、`覆盖验收`、`验证方式`、`覆盖自检` instead of `Tasks:`, `Milestone 1`, `Goal`, `Files`, `Covers`, `Verify`).
+
 ```markdown
 # Tasks: <Feature / Module Title>
 
@@ -13,7 +15,7 @@ Keep every task concrete, checkable, and mapped to Spec acceptance criteria so `
   - **Goal**: <Observable behavior or contract delivered>
   - **Files**: `<path/to/file1>`, `<path/to/file2>`
   - **Covers**: `AC-1`, `AC-2`
-  - **Verify (`TDD` | `Integration` | `Build-Smoke`)**: <Exact seam, table-driven cases or integration path, and command>
+  - **Verify (`TDD` | `Integration` | `Visual-Smoke` | `Build-Smoke`)**: <Exact seam, table-driven cases, integration path, or visual check command>
 
 - [ ] **1.2 <Task title>**
   - **Goal**: ...

@@ -9,7 +9,8 @@ Apply the verification tier that matches what the code actually does so every te
 | Business rules, parsers, state machines, validators, bug fixes | `TDD` | Genuine Red → Green → Refactor at the public seam; cover edge/failure matrix | Testing private helpers or asserting internal call order |
 | Pure wiring (DI setup, `main` assembly, route tables, thin config plumbing) | `Integration` / `Build-Smoke` | Type-check + upper-layer integration test exercising the real wired path | Mock-heavy unit tests that only assert mock A returned A |
 | Real I/O boundaries (SQL queries, HTTP clients/handlers, file serialization) | `Integration` | Real local DB / `httptest.Server` / temp dir verifying schema, tags, and transactions | Mocking the entire boundary and assuming SQL/JSON tags match reality |
-| UI layout, static styles, pure config/docs | `Build-Smoke` | Build, lint, schema validation, or visual/smoke check | Forced unit tests that mirror static constants |
+| User-facing UI layout, styles, and interactive views | `Visual-Smoke` | Build/type-check + real rendered inspection in a browser (desktop/narrow, key states, console clean); mark `Unrun` explicitly if no browser tool exists | Shipping UI from build success alone without checking actual rendering or empty/error states |
+| Pure config, schemas, or documentation | `Build-Smoke` | Build, lint, or schema validation | Forced unit tests that mirror static constants |
 
 ## 2. Table-Driven Tests vs Scenario Tests
 

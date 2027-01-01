@@ -1,6 +1,8 @@
 # Spec Template (`.specs/<slug>/spec.md`)
 
-Use this structure when writing `spec.md`. Adapt headings to the user's language and omit empty subsections only if genuinely not applicable (explain why in one line if omitted).
+Use this structure when writing `spec.md`. Omit empty subsections only if genuinely not applicable (explain why in one line if omitted).
+
+**Language rule**: Translate every heading, table header, and field label into the user's conversation language (keep only code identifiers, file paths, API signatures, and standard abbreviations like `AC-1`/`HTTP`/`SSE` in English). Never mix English template labels into a Chinese document (e.g., use `背景与目标`、`问题`、`目标`、`范围与非目标`、`默认假设` instead of `Background & Goal`, `Problem`, `In Scope`).
 
 ```markdown
 # <Feature / Module Title>
@@ -29,7 +31,7 @@ Define the public surface that callers, storage, or UI depend on:
 ## 5. Edge Cases & Failure Modes
 | Scenario | Expected Behavior |
 | :--- | :--- |
-| Empty / zero / boundary input | ... |
+| Empty / zero / boundary input (or UI empty/loading/error/overflow states) | ... |
 | Invalid input / unauthorized | ... |
 | Dependency timeout / error | ... |
 | Concurrency / idempotency | ... |
@@ -41,6 +43,6 @@ Number every criterion so `tasks.md` and `double-check` can trace coverage direc
 - **AC-3**: <Observable, testable outcome>
 
 ## 7. Assumptions & Defaults
-List every low-impact decision made on the user's behalf so they can override any item in one glance:
+List every low-impact decision made on the user's behalf (including UI visual direction / existing design system choice when applicable) so they can override any item in one glance:
 - **Default 1**: <Choice made> — <1-line reason>
 ```

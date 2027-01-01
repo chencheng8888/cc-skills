@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Turn a rough idea into a scoped, verifiable engineering **Spec** saved locally under `.specs/<slug>/spec.md` before any design or code is written.
 
-Interact with the user and author all generated documents in the user's current language.
+Interact with the user and author all generated documents fully in the user's current language — including all headings, table headers, and field labels (never leave English template labels inside a non-English document).
 
 ## Workflow
 
@@ -19,13 +19,13 @@ Interact with the user and author all generated documents in the user's current 
 - Propose a modular breakdown into phases/capabilities, write or update `.specs/roadmap.md` once the user agrees, and have the user pick **one** module to spec now. Put all remaining modules into **Non-goals (Deferred)**.
 
 ### 3. Explore boundaries with focused, single-question turns
-Maintain an internal boundary checklist across: **Goals & Non-goals**, **Core flow & UX**, **Public contracts / schemas / state transitions**, **Edge cases & failure modes**, and **External dependencies**.
+Maintain an internal boundary checklist across: **Goals & Non-goals**, **Core flow & Experience (Experience First)**, **Public contracts / schemas / state transitions**, **Edge cases & failure modes** (including **empty / loading / error** states for UI), and **External dependencies**.
 
 Follow these interview rules so the user stays focused and never gets interrogation fatigue:
 - **One question per turn**: Ask only the single highest-leverage open question.
 - **Native choice UI first**: Use the host's interactive picker tool (e.g., `ask_question`, `AskUserQuestion`) with a recommended option and brief rationale; fall back to a short numbered list only in text-only clients.
 - **Decision Filter**: Only ask about decisions that are hard to reverse, shape external contracts or core user flows, or carry genuine ambiguity. Aim to converge in **3–7 rounds**, and honor early stop signals ("good enough, draft it").
-- **Own low-impact defaults**: For routine implementation details or standard conventions, pick a sensible default silently and record it in the Spec's **Assumptions & Defaults** section so the user can skim or override it in one glance.
+- **Own low-impact defaults**: For routine implementation details, standard conventions, or unstated UI visual direction (e.g., matching the repo's existing UI library or choosing a clean workbench/product archetype), pick a sensible default silently and record it in the Spec's **Assumptions & Defaults** section so the user can skim or override it in one glance.
 - **Four-element trade-offs**: Whenever comparing options, briefly cover **Background**, **Why this beats alternatives**, **Scope**, and **Impact & risks**.
 
 ### 4. Auto-save the Spec locally
