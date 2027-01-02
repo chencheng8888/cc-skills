@@ -19,7 +19,7 @@ If the gate passes, read `.specs/<slug>/spec.md`, `design.md` (if present), and 
 ```bash
 python3 <skill-dir>/scripts/spec_state.py transition in_progress --slug <slug>
 ```
-Load [references/principles.md](references/principles.md) and **only the domain craft guide(s) relevant to the active tasks** ([references/craft/frontend-ui.md](references/craft/frontend-ui.md) for UI changes, [references/craft/backend-api.md](references/craft/backend-api.md) for backend/API changes). Follow the seams, UI/API anchors, and verification tiers already pinned in `design.md` and `tasks.md` — do not re-ask the user where to test unless real code contradicts the plan.
+Load [references/principles.md](references/principles.md) and **only the domain craft guide(s) relevant to the active tasks** ([references/craft/frontend-ui.md](references/craft/frontend-ui.md) for UI changes, [references/craft/backend-api.md](references/craft/backend-api.md) for backend/API changes, [references/craft/library-cli.md](references/craft/library-cli.md) for SDK/library/CLI changes). Follow the seams, domain anchors, and verification tiers already pinned in `design.md` and `tasks.md` — do not re-ask the user where to test unless real code contradicts the plan.
 
 ### 2. Execute tasks in planned order
 - **Default scope**: Work through all remaining `- [ ]` tasks in order (or only the subset/milestone the user explicitly specified, e.g. `/do-it M1`).
@@ -39,6 +39,7 @@ Consult [references/testing-rules.md](references/testing-rules.md) for detailed 
 - **No test cheating**: Never force green by weakening assertions, deleting failing edge cases, or changing expected values to match buggy output.
 - **No defensive error swallowing**: Never silence failures with empty `catch`, ignored errors, or fake fallback values; propagate or return explicit errors per `spec.md`.
 - **Attack the Premise & Stop-Loss Circuit Breaker (`P5`)**: If the same error or failing test resists **2 attempts built on the same assumption**, stop patching symptoms — explicitly write down and test the underlying premise to locate the root cause. If **2–3 attempts** still fail OR you discover that the real codebase contradicts `design.md`/`tasks.md`, **stop immediately** and report the verified root cause or conflict to the user.
+- **Record surprises for cross-session handoff**: Only when you falsify a premise (`P5`), hit a hidden repo constraint, or make an approved deviation from `tasks.md`, append 1–2 factual lines under `Implementation Notes` at the bottom of `.specs/<slug>/tasks.md` so future sessions and `/never-again` retain the lesson. Never log routine smooth tasks.
 
 ### 5. Full verification & cleanup
 After finishing the target tasks:

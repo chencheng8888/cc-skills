@@ -25,8 +25,10 @@ Read `.specs/<slug>/spec.md` along with the actual files, callers, existing help
 Before slicing tasks, load [references/principles.md](references/principles.md) and **only the domain craft guide(s) matching this task**:
 - UI / frontend layout, styling, or interactive components → read [references/craft/frontend-ui.md](references/craft/frontend-ui.md) and pin a concise **UI Anchor** in `design.md` (archetype, color/type discipline, component library strategy & quota, and state matrix).
 - HTTP/RPC APIs, backend services, or persistence boundaries → read [references/craft/backend-api.md](references/craft/backend-api.md) and pin a concise **API & Boundary Anchor** in `design.md` (contract, error/status mapping, server-side pagination, idempotency, and timeouts).
+- SDKs, shared libraries, or CLI tools → read [references/craft/library-cli.md](references/craft/library-cli.md) and pin a concise **Library / CLI Anchor** in `design.md` (minimal public surface, error/exit-code contract, zero hidden global state, and black-box verification).
 
 Design a shape that stays easy to extend without over-engineering:
+- **Contracts over code dumps**: Keep `design.md` strictly to module boundaries, public signatures, state/data flow, and invariants — **never paste full function implementations** into `design.md`.
 - **Deep modules over shallow wrappers**: Hide complexity behind small, stable interfaces. Apply the **deletion test** — if deleting a proposed layer just leaves clean callers, delete the layer.
 - **Model the domain & guard boundaries**: Prefer explicit state machines, typed models, or lookup tables over scattered conditionals (`P2`); validate external input at boundaries and trust internal types (`P3`); delete dead weight before adding (`P4`).
 - **Real seams only**: Introduce an interface or seam only where real variation exists or where behavior must be tested cleanly at a public boundary. Prefer existing repo seams and helpers over new ones.
@@ -40,6 +42,7 @@ Write `.specs/<slug>/tasks.md` following [references/tasks-template.md](referenc
 - **Vertical slices first**: Group tasks into small **Milestones** where each milestone delivers a compilable, verifiable end-to-end slice rather than horizontal layer dumps. (Exception: for wide mechanical refactors, use **expand → batch-migrate → contract** so every step stays green.)
 - **Bind every task explicitly**: Give each task a checkbox (`- [ ] 1.1 ...`), concrete goal, exact target files, Spec coverage (`Covers: AC-x`), and **Verification Tier** (`TDD` / `Integration` / `Visual-Smoke` / `Build-Smoke`) plus exact seam/test target so `do-it` can start immediately without re-asking.
 - **Verify 100% Spec coverage**: Confirm every `AC-x` and critical failure mode from `spec.md` maps to at least one task, and flag any missing test fixture or external dependency upfront.
+- **Incremental replanning (on rework)**: When re-running `/plan-it` after a mid-flight Spec or Design change, **preserve still-valid checked `- [x]` tasks** in `tasks.md` and only add, revise, or strike through affected tasks instead of wiping completed progress.
 
 ### 5. Update state and wait for approval
 Run:

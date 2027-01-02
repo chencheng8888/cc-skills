@@ -19,6 +19,8 @@ Interact with the user and author all generated documents fully in the user's cu
 - Propose a modular breakdown into phases/capabilities, write or update `.specs/roadmap.md` once the user agrees, and have the user pick **one** module to spec now. Put all remaining modules into **Non-goals (Deferred)**.
 
 ### 3. Explore boundaries with focused, single-question turns
+- **Fast Track (whitelist only)**: If the user already provides a clear specification (e.g., full Issue, concrete bug repro, or a localized ≤ 2–3 file change) with **no cross-module architectural ambiguity or irreversible external contract choices** (or explicitly asks to draft the spec immediately), skip multi-round interviews — ask **0 rounds** (at most 1 round if one true ambiguity remains) and jump straight to drafting a concise `spec.md` with clear `AC-x` and **Assumptions & Defaults**. Never use Fast Track for fuzzy requirements or irreversible contracts.
+
 Maintain an internal boundary checklist across: **Goals & Non-goals**, **Core flow & Experience (Experience First)**, **Public contracts / schemas / state transitions**, **Edge cases & failure modes** (including **empty / loading / error** states for UI), and **External dependencies**.
 
 Follow these interview rules so the user stays focused and never gets interrogation fatigue:
@@ -34,7 +36,8 @@ As soon as core boundaries converge, do not wait for the user to remind you to w
    ```bash
    python3 <skill-dir>/scripts/spec_state.py init <slug> --title "<Title>" --ensure-ignore
    ```
-   (Uses `.git/info/exclude` in Git repos so team `.gitignore` stays clean; falls back to `.gitignore` outside Git. If continuing an existing draft, reuse its slug.)
+   (Uses `.git/info/exclude` in Git repos so team `.gitignore` stays clean; falls back to `.gitignore` outside Git.)
+   - **Revising an existing Spec**: Reuse its existing `<slug>`, update `.specs/<slug>/spec.md` with a brief note of what changed, and reset workflow state via `python3 <skill-dir>/scripts/spec_state.py transition spec_draft --slug <slug>` so downstream planning re-aligns before more code is written.
 2. Write `.specs/<slug>/spec.md` following [references/spec-template.md](references/spec-template.md). Write like a crisp engineering PRD + light technical spec — avoid verbose `As a... I want...` user story boilerplate.
 3. Present the file path, a concise summary of key decisions and **Assumptions & Defaults**, and ask the user to approve or request edits.
 

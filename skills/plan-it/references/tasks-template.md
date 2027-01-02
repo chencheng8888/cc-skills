@@ -33,4 +33,7 @@ Keep every task concrete, checkable, and mapped to Spec acceptance criteria so `
 ## Coverage Check
 - **Spec coverage**: Confirm all `AC-1..N` in `spec.md` are mapped above.
 - **External dependencies / fixtures**: <None, or list clearly>
+
+## Implementation Notes *(leave empty unless a surprise happens)*
+*(Append 1–2 factual lines only when `do-it` falsifies a premise (`P5`), hits a hidden codebase constraint, or makes a confirmed plan deviation — never log routine smooth tasks.)*
 ```

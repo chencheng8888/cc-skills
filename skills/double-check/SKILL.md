@@ -27,7 +27,7 @@ Whenever the host supports subagents, spawn **two independent fresh-context suba
   - Report: (a) missing or partial requirements, (b) semantic mismatches or edge-case gaps, (c) out-of-scope edits (scope creep), and (d) weak/cheated tests that fail to verify the Spec. Quote the Spec line for each finding.
 - **Axis B — Engineering & Lean Quality**:
   - Read the diff **and connected code** — grep callers and callees of every changed symbol and trace the real data flow.
-  - Load [references/principles.md](references/principles.md) and **only the domain craft guide(s) matching the diff** ([references/craft/frontend-ui.md](references/craft/frontend-ui.md) for UI changes, [references/craft/backend-api.md](references/craft/backend-api.md) for backend/API changes).
+  - Load [references/principles.md](references/principles.md) and **only the domain craft guide(s) matching the diff** ([references/craft/frontend-ui.md](references/craft/frontend-ui.md) for UI changes, [references/craft/backend-api.md](references/craft/backend-api.md) for backend/API changes, [references/craft/library-cli.md](references/craft/library-cli.md) for SDK/library/CLI changes).
   - Inspect in strict on-call priority order:
     1. **Bug** (wrong output, crash, off-by-one, broken caller, partial fix)
     2. **Safety & Data Loss** (security flaws, authz gaps, swallowed errors, unsafe write ordering)
@@ -42,7 +42,7 @@ Before reporting any finding, verify:
 - It has a **concrete triggering input, broken caller, or verified unused/redundant code** (re-read the real lines to be certain). Drop vague "consider..." remarks and style nitpicks already enforced by linters.
 - Keep **Spec Axis** and **Engineering & Lean Axis** under separate headings (never merge or rerank across axes) while numbering findings **continuously (`1, 2, 3...`) across the whole report** so the user can pick by number.
 
-If `spec_linked`, write the report to `.specs/<slug>/review.md` using [references/review-template.md](references/review-template.md) with an open status marker (`- **Status**: OPEN` or localized `- **状态**：待修复`) on each finding.
+If `spec_linked`, write the report to `.specs/<slug>/review.md` using [references/review-template.md](references/review-template.md) with an open status marker (`- **Status**: OPEN` or localized `- **状态**：待修复`) on each finding. If the task is currently in `in_progress`, also run `python3 <skill-dir>/scripts/spec_state.py transition reviewing --slug <slug>` (metadata only — never edit application code in Pass 1).
 
 Present the report concisely and **STOP** — never modify code in Pass 1. Let the user confirm which numbered items to fix (using the host's interactive multi-select picker when helpful, or letting them reply e.g. "fix 1 and 3").
 

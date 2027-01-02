@@ -15,7 +15,7 @@ Run:
 ```bash
 python3 <skill-dir>/scripts/spec_state.py status [--slug <slug>]
 ```
-Read `.specs/<slug>/` artifacts (`spec.md`, `design.md`, `tasks.md`, `review.md`) alongside bugs hit and architectural decisions settled during the task.
+Read `.specs/<slug>/` artifacts (`spec.md`, `design.md`, `tasks.md` including any `Implementation Notes`, and `review.md`) alongside bugs hit and architectural decisions settled during the task.
 
 ### 2. Filter ruthlessly (prevent bloat and fake lessons)
 Apply [references/guardrails-ladder.md](references/guardrails-ladder.md) to every candidate item:
@@ -52,6 +52,7 @@ python3 <skill-dir>/scripts/spec_state.py gate archive [--slug <slug>]
   ```bash
   python3 <skill-dir>/scripts/spec_state.py archive [--slug <slug>] [--force]
   ```
+- If `.specs/roadmap.md` exists, mark the archived module as completed there so multi-module progress stays accurate.
 
 ## Completion criterion
 

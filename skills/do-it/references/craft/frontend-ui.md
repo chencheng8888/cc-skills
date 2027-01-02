@@ -46,19 +46,13 @@ Distilled from well-engineered component systems:
 ## 4. Component Building-Block Protocol (Conditional)
 
 ### Step A — Probe the repo stack first (`package.json`, `components.json`)
-- **Existing non-shadcn UI library** (Semi Design, AntD, MUI, Chakra, Vue/Element, etc.): **Do NOT mix in shadcn/ui, Cult UI, or React Bits.** Stay strictly inside the repo's design system and apply Sections 1–3 to elevate layout, hierarchy, tokens, and states.
-- **Greenfield React + Tailwind or existing shadcn/ui project**: Use the 3-tier quota below. **Always verify real CLI/registry names, variants, and props against official docs/CLI before installing — never invent component names or props.**
+- **Existing UI library** (Semi Design, Ant Design, MUI, Chakra, Element Plus, custom design system, etc.): **Never mix in a second component system.** Stay strictly inside the repo's design system and apply Sections 1–3 to elevate layout, hierarchy, tokens, and states.
+- **Greenfield headless/utility stack** (e.g., React + Tailwind / shadcn): Follow the 3-tier restraint quota below. **Always verify real package/CLI names, variants, and props against official docs or installed types before adding — never invent component names or props.**
 
-### Step B — Three-Tier Curated Menu (React + Tailwind / shadcn)
-1. **Tier 1 — Animated Base Primitives (100% base coverage)**: `shadcn/ui` + **Animate UI** (`animate-ui.com`)
-   - Keeps shadcn styles/APIs intact while adding subtle Motion transitions to headless primitives (`npx @animate-ui/cli@latest animate all` or `@animate-ui/react/primitives/radix-ui`).
-   - Core picks: `Dialog`, `Sheet`, `Tabs`, `Accordion`, `Popover`, `Tooltip`.
-2. **Tier 2 — Crafted Interactive Blocks (1–3 per feature as needed)**: **Cult UI** (`cult-ui.com`, `npx shadcn@latest add @cult-ui/<name>`; index at `https://www.cult-ui.com/llms.txt`)
-   - Inherits shadcn theme tokens automatically.
-   - Curated restrained picks: `halo-button`, `halo-tabs`, `halo-segmented`, `floating-panel`, `family-drawer`, `expandable-screen`, `texture-card`, `prompt-composer`, `rolling-number`.
-3. **Tier 3 — Visual Accent (Hard cap: <= 1 per page; forbidden in data tables/forms)**: **React Bits** (`reactbits.dev`, `npx shadcn@latest add @react-bits/<Name>-TS-TW`, or `-TS-CSS` for plain-CSS React)
-   - Use strictly for a single focal accent (Hero headline, brand empty state, KPI reveal).
-   - Curated restrained picks: `BlurText`, `FadeContent`, `AnimatedContent`, `CountUp`, `SpotlightCard`.
+### Step B — Three-Tier Restraint Quota (Greenfield Component Systems)
+1. **Tier 1 — Base Primitives (100% unified base)**: Use one consistent accessible primitive set (e.g., Radix/shadcn primitives or an animated primitive wrapper) for `Dialog`, `Sheet`, `Tabs`, `Accordion`, `Popover`, and `Tooltip`.
+2. **Tier 2 — Crafted Interactive Blocks (1–3 per feature as needed)**: Adopt at most a few high-craft interactive blocks that inherit the repo's theme tokens directly (e.g., drawers, segmented controls, command/floating panels) rather than mixing conflicting visual styles.
+3. **Tier 3 — Visual Accent (Hard cap: <= 1 per page; forbidden in data tables/forms)**: Reserve expressive motion or focal accents strictly for one centerpiece (Hero headline, brand empty state, or single KPI reveal) — never scatter flashy effects across operational screens.
 
 ---
 

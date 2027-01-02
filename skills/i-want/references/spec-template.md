@@ -1,6 +1,6 @@
 # Spec Template (`.specs/<slug>/spec.md`)
 
-Use this structure when writing `spec.md`. Omit empty subsections only if genuinely not applicable (explain why in one line if omitted).
+Use this structure when writing `spec.md`. Omit empty subsections only if genuinely not applicable (explain why in one line if omitted). In **Fast Track** mode for clear small tasks or bug fixes, keep the document extra crisp — always retain Goal, Scope, key Edge/Repro cases, numbered `AC-x`, and Assumptions & Defaults.
 
 **Language rule**: Translate every heading, table header, and field label into the user's conversation language (keep only code identifiers, file paths, API signatures, and standard abbreviations like `AC-1`/`HTTP`/`SSE` in English). Never mix English template labels into a Chinese document (e.g., use `背景与目标`、`问题`、`目标`、`范围与非目标`、`默认假设` instead of `Background & Goal`, `Problem`, `In Scope`).
 

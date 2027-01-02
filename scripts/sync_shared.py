@@ -34,6 +34,10 @@ SYNC_MAP: dict[str, tuple[str, ...]] = {
         "skills/do-it/references/craft/backend-api.md",
         "skills/double-check/references/craft/backend-api.md",
     ),
+    "skills/plan-it/references/craft/library-cli.md": (
+        "skills/do-it/references/craft/library-cli.md",
+        "skills/double-check/references/craft/library-cli.md",
+    ),
 }
 
 

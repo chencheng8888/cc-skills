@@ -33,6 +33,17 @@ VALID_STATUSES = (
     "ready_to_archive",
 )
 
+# 受控状态机邻接表：禁止正向越级跳过人工审批，允许幂等自转与受控回退返工
+ALLOWED_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "spec_draft": ("spec_draft", "spec_approved"),
+    "spec_approved": ("spec_approved", "spec_draft", "plan_draft"),
+    "plan_draft": ("plan_draft", "spec_draft", "plan_approved"),
+    "plan_approved": ("plan_approved", "spec_draft", "plan_draft", "in_progress"),
+    "in_progress": ("in_progress", "spec_draft", "plan_draft", "reviewing"),
+    "reviewing": ("reviewing", "spec_draft", "plan_draft", "in_progress", "ready_to_archive"),
+    "ready_to_archive": ("ready_to_archive", "spec_draft", "plan_draft", "in_progress", "reviewing"),
+}
+
 SLUG_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 TASK_CHECKED_RE = re.compile(r"^\s*[-*]\s+\[[xX]\]\s+", re.MULTILINE)
 TASK_UNCHECKED_RE = re.compile(r"^\s*[-*]\s+\[\s\]\s+", re.MULTILINE)
@@ -224,21 +235,37 @@ def list_active_task_dirs(root: Path) -> list[Path]:
     return dirs
 
 
-def resolve_task_dir(root: Path, slug: str | None) -> tuple[Path | None, str | None, list[str]]:
+def resolve_task_dir(
+    root: Path, slug: str | None
+) -> tuple[Path | None, str | None, list[str], str]:
     if slug:
         validate_slug(slug)
         candidate = specs_dir(root) / slug
         if not (candidate / META_FILE_NAME).is_file():
-            return None, f"Active spec '{slug}' not found under {specs_dir(root)}.", []
-        return candidate, None, [slug]
+            return None, f"Active spec '{slug}' not found under {specs_dir(root)}.", [], "none"
+        return candidate, None, [slug], "explicit_slug"
 
     active = list_active_task_dirs(root)
     slugs = [d.name for d in active]
     if len(active) == 0:
-        return None, "no_active_spec", []
-    if len(active) > 1:
-        return None, "ambiguous_active_specs", slugs
-    return active[0], None, slugs
+        return None, "no_active_spec", [], "none"
+    if len(active) == 1:
+        return active[0], None, slugs, "single_active"
+
+    # 多活跃任务并行时，仅当当前 Git 分支恰好唯一命中 1 个任务才自动锁定，避免同分支多任务误判
+    current_branch, _ = git_head_info(root)
+    if current_branch and current_branch != "HEAD":
+        branch_matches: list[Path] = []
+        for task_dir in active:
+            try:
+                if read_meta(task_dir).get("branch") == current_branch:
+                    branch_matches.append(task_dir)
+            except (OSError, json.JSONDecodeError):
+                continue
+        if len(branch_matches) == 1:
+            return branch_matches[0], None, slugs, "git_branch"
+
+    return None, "ambiguous_active_specs", slugs, "none"
 
 
 def git_head_info(root: Path) -> tuple[str | None, str | None]:
@@ -384,7 +411,7 @@ def cmd_status(args: argparse.Namespace, root: Path) -> int:
     roadmap = specs_dir(root) / ROADMAP_FILE_NAME
     if args.slug:
         try:
-            task_dir, err, _ = resolve_task_dir(root, args.slug)
+            task_dir, err, _, _ = resolve_task_dir(root, args.slug)
         except ValueError as exc:
             return emit({"ok": False, "error": str(exc)}, 1)
         if not task_dir:
@@ -424,7 +451,7 @@ def cmd_transition(args: argparse.Namespace, root: Path) -> int:
             1,
         )
     try:
-        task_dir, err, slugs = resolve_task_dir(root, args.slug)
+        task_dir, err, slugs, resolved_by = resolve_task_dir(root, args.slug)
     except ValueError as exc:
         return emit({"ok": False, "error": str(exc)}, 1)
 
@@ -433,6 +460,24 @@ def cmd_transition(args: argparse.Namespace, root: Path) -> int:
 
     meta = read_meta(task_dir)
     prev_status = meta.get("status")
+    allowed_next = ALLOWED_TRANSITIONS.get(str(prev_status), ())
+    if not args.force and prev_status in ALLOWED_TRANSITIONS and args.status not in allowed_next:
+        return emit(
+            {
+                "ok": False,
+                "slug": meta.get("slug", task_dir.name),
+                "error": (
+                    f"Invalid transition '{prev_status}' -> '{args.status}'. "
+                    f"Allowed next statuses: {', '.join(allowed_next)}. "
+                    "Pass --force only if explicitly instructed by the user."
+                ),
+                "previous_status": prev_status,
+                "requested_status": args.status,
+                "allowed_next": list(allowed_next),
+            },
+            1,
+        )
+
     meta["status"] = args.status
     # 若初始化时仓库尚无 commit，进入实现阶段时补录 base_commit，已存在则绝不覆盖以保住初始基线
     if args.status == "in_progress":
@@ -449,6 +494,8 @@ def cmd_transition(args: argparse.Namespace, root: Path) -> int:
             "slug": meta["slug"],
             "previous_status": prev_status,
             "status": args.status,
+            "resolved_by": resolved_by,
+            "forced": bool(args.force),
         },
         0,
     )
@@ -457,7 +504,7 @@ def cmd_transition(args: argparse.Namespace, root: Path) -> int:
 def cmd_gate(args: argparse.Namespace, root: Path) -> int:
     stage = args.stage
     try:
-        task_dir, err, slugs = resolve_task_dir(root, args.slug)
+        task_dir, err, slugs, resolved_by = resolve_task_dir(root, args.slug)
     except ValueError as exc:
         return emit({"ok": False, "error": str(exc)}, 1)
 
@@ -510,7 +557,7 @@ def cmd_gate(args: argparse.Namespace, root: Path) -> int:
                 },
                 1,
             )
-        return emit({"ok": True, "stage": stage, "task": info}, 0)
+        return emit({"ok": True, "stage": stage, "resolved_by": resolved_by, "task": info}, 0)
 
     if stage == "do":
         missing = [name for name in ("spec", "tasks") if not files[name]]
@@ -534,7 +581,7 @@ def cmd_gate(args: argparse.Namespace, root: Path) -> int:
                 },
                 1,
             )
-        return emit({"ok": True, "stage": stage, "task": info}, 0)
+        return emit({"ok": True, "stage": stage, "resolved_by": resolved_by, "task": info}, 0)
 
     if stage == "review":
         return emit(
@@ -542,6 +589,7 @@ def cmd_gate(args: argparse.Namespace, root: Path) -> int:
                 "ok": True,
                 "stage": "review",
                 "mode": "spec_linked",
+                "resolved_by": resolved_by,
                 "task": info,
                 "git": git_change_summary(root, base_commit=info.get("base_commit")),
             },
@@ -568,18 +616,19 @@ def cmd_gate(args: argparse.Namespace, root: Path) -> int:
                     "stage": stage,
                     "requires_confirmation": True,
                     "warnings": warnings,
+                    "resolved_by": resolved_by,
                     "task": info,
                 },
                 1,
             )
-        return emit({"ok": True, "stage": stage, "task": info}, 0)
+        return emit({"ok": True, "stage": stage, "resolved_by": resolved_by, "task": info}, 0)
 
     return emit({"ok": False, "error": f"Unknown gate stage '{stage}'."}, 1)
 
 
 def cmd_archive(args: argparse.Namespace, root: Path) -> int:
     try:
-        task_dir, err, slugs = resolve_task_dir(root, args.slug)
+        task_dir, err, slugs, resolved_by = resolve_task_dir(root, args.slug)
     except ValueError as exc:
         return emit({"ok": False, "error": str(exc)}, 1)
 
@@ -631,6 +680,7 @@ def cmd_archive(args: argparse.Namespace, root: Path) -> int:
             "slug": info["slug"],
             "status": "archived",
             "archived_path": str(dest),
+            "resolved_by": resolved_by,
             "forced": bool(args.force),
         },
         0,
@@ -661,7 +711,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_trans = sub.add_parser("transition", help="Update meta.json workflow status")
     p_trans.add_argument("status", help=f"Target status ({', '.join(VALID_STATUSES)})")
-    p_trans.add_argument("--slug", help="Target task slug (auto-resolved if only one active)")
+    p_trans.add_argument("--slug", help="Target task slug (auto-resolved if only one active or unique git branch match)")
+    p_trans.add_argument(
+        "--force",
+        action="store_true",
+        help="Override state-machine transition checks (only when explicitly requested by user)",
+    )
 
     p_gate = sub.add_parser("gate", help="Verify prerequisites for a workflow stage")
     p_gate.add_argument("stage", choices=("plan", "do", "review", "archive"))

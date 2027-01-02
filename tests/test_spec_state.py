@@ -18,6 +18,7 @@ SHARED_GUIDES = (
     ("references/principles.md", 120),
     ("references/craft/frontend-ui.md", 160),
     ("references/craft/backend-api.md", 160),
+    ("references/craft/library-cli.md", 160),
 )
 
 
@@ -145,7 +146,10 @@ class TestSpecStateLifecycle(unittest.TestCase):
         subprocess.run(["git", "add", "app.txt"], cwd=self.root, check=True)
         subprocess.run(["git", "commit", "-q", "-m", "feat work"], cwd=self.root, check=True)
 
-        run_cli(self.root, "transition", "in_progress", "--slug", "feat-x")
+        # 合法推进至 in_progress 不应覆盖 init 时记录的原始 base_commit
+        for st in ("spec_approved", "plan_draft", "plan_approved", "in_progress"):
+            rc_t, _ = run_cli(self.root, "transition", st, "--slug", "feat-x")
+            self.assertEqual(rc_t, 0)
         rc, data = run_cli(self.root, "gate", "review", "--slug", "feat-x")
         self.assertEqual(rc, 0)
         self.assertEqual(data["mode"], "spec_linked")
@@ -271,6 +275,73 @@ class TestSpecStateLifecycle(unittest.TestCase):
         rc, data = run_cli(self.root, "gate", "review", "--slug", "feat-a")
         self.assertEqual(rc, 0)
         self.assertEqual(data["task"]["slug"], "feat-a")
+
+    def test_controlled_state_machine_blocks_forward_skips_and_allows_rollback(self) -> None:
+        # 回归测试 #4：受控状态机禁止正向越级跳步，允许幂等自转、受控回退与显式 --force
+        rc, _ = run_cli(self.root, "init", "sm-demo")
+        self.assertEqual(rc, 0)
+
+        # 禁止从 spec_draft 直接跳到 in_progress 或 ready_to_archive
+        for illegal in ("plan_draft", "plan_approved", "in_progress", "reviewing", "ready_to_archive"):
+            with self.subTest(illegal_from_spec_draft=illegal):
+                rc_bad, data_bad = run_cli(self.root, "transition", illegal, "--slug", "sm-demo")
+                self.assertEqual(rc_bad, 1)
+                self.assertFalse(data_bad["ok"])
+                self.assertIn("allowed_next", data_bad)
+
+        # 合法正向流转 + 幂等自转
+        for st in ("spec_draft", "spec_approved", "plan_draft", "plan_approved", "in_progress", "in_progress", "reviewing"):
+            rc_ok, _ = run_cli(self.root, "transition", st, "--slug", "sm-demo")
+            self.assertEqual(rc_ok, 0)
+
+        # 合法受控回退：reviewing -> in_progress -> plan_draft -> spec_draft
+        for back in ("in_progress", "plan_draft", "spec_draft"):
+            rc_back, _ = run_cli(self.root, "transition", back, "--slug", "sm-demo")
+            self.assertEqual(rc_back, 0)
+
+        # 显式 --force 允许人工逃生覆盖
+        rc_force, data_force = run_cli(self.root, "transition", "in_progress", "--slug", "sm-demo", "--force")
+        self.assertEqual(rc_force, 0)
+        self.assertTrue(data_force["forced"])
+
+    def test_resolve_active_spec_by_unique_git_branch(self) -> None:
+        # 回归测试 #6：多活跃任务并行时，当前 Git 分支唯一命中才自动锁定；同分支多个仍报歧义
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.name", "Test User"], cwd=self.root, check=True)
+        (self.root / "init.txt").write_text("init\n", encoding="utf-8")
+        subprocess.run(["git", "add", "init.txt"], cwd=self.root, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=self.root, check=True)
+
+        # 在分支 feat/a 上建 spec-a
+        subprocess.run(["git", "checkout", "-q", "-b", "feat/a"], cwd=self.root, check=True)
+        rc, _ = run_cli(self.root, "init", "spec-a", "--ensure-ignore")
+        self.assertEqual(rc, 0)
+
+        # 切到分支 feat/b 上建 spec-b
+        subprocess.run(["git", "checkout", "-q", "-b", "feat/b"], cwd=self.root, check=True)
+        rc, _ = run_cli(self.root, "init", "spec-b", "--ensure-ignore")
+        self.assertEqual(rc, 0)
+
+        # 当前在 feat/b：应自动唯一命中 spec-b，并标注 resolved_by=git_branch
+        rc_b, data_b = run_cli(self.root, "gate", "review")
+        self.assertEqual(rc_b, 0)
+        self.assertEqual(data_b["task"]["slug"], "spec-b")
+        self.assertEqual(data_b["resolved_by"], "git_branch")
+
+        # 切回 feat/a：应自动唯一命中 spec-a
+        subprocess.run(["git", "checkout", "-q", "feat/a"], cwd=self.root, check=True)
+        rc_a, data_a = run_cli(self.root, "gate", "review")
+        self.assertEqual(rc_a, 0)
+        self.assertEqual(data_a["task"]["slug"], "spec-a")
+        self.assertEqual(data_a["resolved_by"], "git_branch")
+
+        # 在同一分支 feat/a 再建 spec-a2：同分支命中 2 个，必须报 ambiguous_active_specs 防止误判
+        rc, _ = run_cli(self.root, "init", "spec-a2", "--ensure-ignore")
+        self.assertEqual(rc, 0)
+        rc_amb, data_amb = run_cli(self.root, "gate", "review")
+        self.assertEqual(rc_amb, 1)
+        self.assertEqual(data_amb["error"], "ambiguous_active_specs")
 
     def test_review_status_supports_localized_chinese_and_english_markers(self) -> None:
         # 回归测试：本地化后的中文/英文/带反引号审查状态标记必须被归档门禁准确识别
