@@ -17,10 +17,10 @@
 
 | Skill | 作用 | 核心机制 | 产物 |
 | :--- | :--- | :--- | :--- |
-| **`i-want`** | 澄清模糊需求、探索边界 | 静默查代码；**规模熔断**（大系统先拆 `.specs/roadmap.md`）；**Fast Track**（清晰小需求/Bug 0–1 轮直出精简 Spec）；每次 1 题 + 原生选择交互；体验优先；支持修订已有 Spec 受控回退 | `.specs/<slug>/spec.md`<br>（可选 `.specs/roadmap.md`） |
+| **`i-want`** | 澄清模糊需求、探索边界 | 静默查代码；**规模熔断**（大系统先拆 `.specs/roadmap.md`）；**Fast Track**（清晰小需求/Bug 0–1 轮直出精简 Spec）；每次 1 题 + 原生选择交互；**术语升维**（大白话诉求转约束型专业词 + 白话释义，禁黑话膨胀）；支持修订已有 Spec 受控回退 | `.specs/<slug>/spec.md`<br>（可选 `.specs/roadmap.md`） |
 | **`plan-it`** | 深模块设计 + 拆解施工单 | 门禁校验 `spec_approved`；深模块与真实 Seam（禁贴大段实现代码）；按需加载 `principles.md` 与 `craft/*.md` 锁定 UI/API/SDK 锚点；Kiro 风格垂直切片任务单；返工时增量保留已勾 `[x]` 进度 | `.specs/<slug>/design.md`<br>`.specs/<slug>/tasks.md` |
 | **`do-it`** | 分层验证编码、勾完任务 | 直读 Seam 与领域锚点；分层验证（核心真红绿 / 胶水禁 mock 自嗨 / I/O 必配集成 / UI 实看 `Visual-Smoke`）；禁改题、禁吞错；连败证伪前提与熔断；踩坑/偏离按需记入 `tasks.md` 备注供跨会话接力 | 代码与测试<br>已勾选的 `tasks.md` |
-| **`double-check`** | 双轴独立审查 + 确认修复 | 自动读 `spec.md`/`design.md` 与 `base_commit` 精准圈定 diff（无 `.specs/` 优雅降级单跑工程轴）；双轴并行新上下文子 Agent；按需核查原则与领域手艺（`Craft`）；无具体反例不报；**严格先报不修**，支持按里程碑增量审查，确认后再红绿修复并核销 | `.specs/<slug>/review.md`<br>逐项核销表 |
+| **`double-check`** | 双轴独立审查 + 确认修复 | 自动读 `spec.md`/`design.md` 与 `base_commit` 精准圈定 diff（无 `.specs/` 优雅降级单跑工程轴）；双轴并行新上下文子 Agent；按需核查原则与领域手艺（`Craft`），命中时点名标准术语 + 白话影响；无具体反例不报；**严格先报不修**，支持按里程碑增量审查，确认后再红绿修复并核销 | `.specs/<slug>/review.md`<br>逐项核销表 |
 | **`never-again`** | 左移自动护栏 + 精干文档 + 归档 | 读 `.specs/<slug>/` 与 `tasks.md` 踩坑备注盘点；**护栏硬度阶梯**（类型 → Lint/CI → 测试 → 文档）；允许零新增直接归档；防 `AGENTS.md` 膨胀；安全移入归档区并同步更新 `roadmap.md` | 自动护栏 / 就地修订的文档<br>`.specs/archive/<日期-slug>/` |
 
 ## `.specs/` 目录协议

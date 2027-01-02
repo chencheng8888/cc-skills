@@ -4,6 +4,8 @@ Use this structure when writing `spec.md`. Omit empty subsections only if genuin
 
 **Language rule**: Translate every heading, table header, and field label into the user's conversation language (keep only code identifiers, file paths, API signatures, and standard abbreviations like `AC-1`/`HTTP`/`SSE` in English). Never mix English template labels into a Chinese document (e.g., use `背景与目标`、`问题`、`目标`、`范围与非目标`、`默认假设` instead of `Background & Goal`, `Problem`, `In Scope`).
 
+**Terminology precision**: Replace vague wishes ("looks clean", "aligned nicely", "handles retries well") with the confirmed **constraint-bearing domain term + brief plain-language meaning** in `Core Flows`, `Acceptance Criteria`, and `Assumptions & Defaults` (avoid decorative buzzwords that do not change implementation or verification).
+
 ```markdown
 # <Feature / Module Title>
 
@@ -37,12 +39,12 @@ Define the public surface that callers, storage, or UI depend on:
 | Concurrency / idempotency | ... |
 
 ## 6. Acceptance Criteria
-Number every criterion so `tasks.md` and `double-check` can trace coverage directly:
+Number every criterion so `tasks.md` and `double-check` can trace coverage directly (prefer concrete constraint terms over subjective adjectives):
 - **AC-1**: <Observable, testable outcome>
 - **AC-2**: <Observable, testable outcome>
 - **AC-3**: <Observable, testable outcome>
 
 ## 7. Assumptions & Defaults
-List every low-impact decision made on the user's behalf (including UI visual direction / existing design system choice when applicable) so they can override any item in one glance:
-- **Default 1**: <Choice made> — <1-line reason>
+List every low-impact decision made on the user's behalf (including UI visual direction, craft terms with brief plain glosses, or existing design system choices when applicable) so they can override any item in one glance:
+- **Default 1**: <Choice made (term + plain gloss if relevant)> — <1-line reason>
 ```

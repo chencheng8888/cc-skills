@@ -40,6 +40,7 @@ Whenever the host supports subagents, spawn **two independent fresh-context suba
 ### 3. Apply the noise filter & write `review.md`
 Before reporting any finding, verify:
 - It has a **concrete triggering input, broken caller, or verified unused/redundant code** (re-read the real lines to be certain). Drop vague "consider..." remarks and style nitpicks already enforced by linters.
+- **Name the standard term + plain-language impact**: Whenever a finding reflects a named engineering or craft defect (e.g., *Optical Alignment*, *Layout Shift / CLS*, *N+1 query*, *Idempotency*, *Optimistic Locking*), state the exact standard term in the finding title or description and pair it with one plain-language sentence explaining what breaks or looks wrong to a user. Never use jargon without plain impact, and never invent buzzwords for ordinary bugs.
 - Keep **Spec Axis** and **Engineering & Lean Axis** under separate headings (never merge or rerank across axes) while numbering findings **continuously (`1, 2, 3...`) across the whole report** so the user can pick by number.
 
 If `spec_linked`, write the report to `.specs/<slug>/review.md` using [references/review-template.md](references/review-template.md) with an open status marker (`- **Status**: OPEN` or localized `- **状态**：待修复`) on each finding. If the task is currently in `in_progress`, also run `python3 <skill-dir>/scripts/spec_state.py transition reviewing --slug <slug>` (metadata only — never edit application code in Pass 1).

@@ -27,7 +27,8 @@ Follow these interview rules so the user stays focused and never gets interrogat
 - **One question per turn**: Ask only the single highest-leverage open question.
 - **Native choice UI first**: Use the host's interactive picker tool (e.g., `ask_question`, `AskUserQuestion`) with a recommended option and brief rationale; fall back to a short numbered list only in text-only clients.
 - **Decision Filter**: Only ask about decisions that are hard to reverse, shape external contracts or core user flows, or carry genuine ambiguity. Aim to converge in **3–7 rounds**, and honor early stop signals ("good enough, draft it").
-- **Own low-impact defaults**: For routine implementation details, standard conventions, or unstated UI visual direction (e.g., matching the repo's existing UI library or choosing a clean workbench/product archetype), pick a sensible default silently and record it in the Spec's **Assumptions & Defaults** section so the user can skim or override it in one glance.
+- **Terminology Elevation (with anti-jargon-bloat)**: When the user describes a fuzzy visual feel, UX pain, or engineering instinct in plain language (e.g., "icon looks slightly off", "cards feel crowded", "don't duplicate on double-click", "stays fast with large lists"), translate it inside your options or trade-offs into the exact **constraint-bearing domain term + a brief plain-language gloss** (e.g., *Optical Alignment* — shifting an icon slightly by visual weight rather than pure math centering; *Idempotency* — safely deduplicating repeated requests). **Never** pile on buzzwords, vague style labels, or speculative architecture patterns (e.g., CQRS, microservices, glassmorphism) that do not concretely sharpen implementation or acceptance criteria.
+- **Own low-impact defaults**: For routine implementation details, standard conventions, or unstated UI visual direction (e.g., matching the repo's existing UI library or choosing a clean workbench/product archetype), pick a sensible default silently and record it in the Spec's **Assumptions & Defaults** section (naming any concrete craft term with a 1-line plain gloss) so the user can skim or override it in one glance.
 - **Four-element trade-offs**: Whenever comparing options, briefly cover **Background**, **Why this beats alternatives**, **Scope**, and **Impact & risks**.
 
 ### 4. Auto-save the Spec locally
@@ -38,7 +39,7 @@ As soon as core boundaries converge, do not wait for the user to remind you to w
    ```
    (Uses `.git/info/exclude` in Git repos so team `.gitignore` stays clean; falls back to `.gitignore` outside Git.)
    - **Revising an existing Spec**: Reuse its existing `<slug>`, update `.specs/<slug>/spec.md` with a brief note of what changed, and reset workflow state via `python3 <skill-dir>/scripts/spec_state.py transition spec_draft --slug <slug>` so downstream planning re-aligns before more code is written.
-2. Write `.specs/<slug>/spec.md` following [references/spec-template.md](references/spec-template.md). Write like a crisp engineering PRD + light technical spec — avoid verbose `As a... I want...` user story boilerplate.
+2. Write `.specs/<slug>/spec.md` following [references/spec-template.md](references/spec-template.md). Write like a crisp engineering PRD + light technical spec — avoid verbose `As a... I want...` user story boilerplate, and pin confirmed requirements using exact constraint-bearing terms (with brief plain-language context where helpful) so downstream `/plan-it` and `/do-it` inherit verifiable anchors instead of vague adjectives.
 3. Present the file path, a concise summary of key decisions and **Assumptions & Defaults**, and ask the user to approve or request edits.
 
 ## Completion criterion

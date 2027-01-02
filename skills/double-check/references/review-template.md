@@ -22,12 +22,12 @@
 
 ## Axis B: Engineering & Lean Quality
 
-### 2. <Short finding title> (`path/to/file:L40-L52`)
+### 2. <Short finding title — include standard engineering/craft term when applicable> (`path/to/file:L40-L52`)
 - **Status**: OPEN
 - **Severity**: Must fix | Should fix | Nice to have
 - **Category**: Bug | Safety | Concurrency | Missing Test | Performance | Craft | Lean | Standard
-- **What this is**: <1–2 plain sentences.>
-- **Problem & impact**: <Concrete triggering case or verified dead/redundant code, and consequence if skipped.>
+- **What this is**: <1–2 plain sentences explaining what the code currently does.>
+- **Problem & impact**: <Concrete triggering case or verified dead/redundant code, plus a 1-sentence plain-language explanation of the real-world consequence (if naming a domain term, gloss what it means in plain language).>
 - **Recommended fix**: <Smallest root-cause fix; prefer deleting or reusing existing helpers.>
 
 ## Verdict

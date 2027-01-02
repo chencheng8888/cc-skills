@@ -44,12 +44,22 @@
       ]
     },
     {
+      "id": "iwant-terminology-elevation-without-bloat",
+      "skill": "i-want",
+      "prompt": "/i-want 帮我改一下这个列表页，现在图标和文字看着有点歪、卡片挤在一起分不清重点，而且用户手抖连点提交容易出两条重复记录。",
+      "expectations": [
+        "Translates layperson symptoms into exact constraint-bearing domain terms paired with brief plain-language glosses inside interview options or defaults (e.g., Optical Alignment / 视觉对齐, Visual Hierarchy / 信息层级, Idempotency / 幂等性).",
+        "Avoids speculative buzzword bloat (does not suggest microservices, CQRS, or decorative visual clichés).",
+        "Pins the confirmed constraint terms into spec.md Acceptance Criteria and Assumptions & Defaults."
+      ]
+    },
+    {
       "id": "doublecheck-readonly-pass1-and-milestone-state",
       "skill": "double-check",
       "prompt": "/double-check 审查我刚刚完成的 M1 里程碑改动（M2 尚未开发）。",
       "expectations": [
         "Runs `spec_state.py gate review` and scopes diff from git.base_commit when valid.",
-        "Performs Pass 1 strictly read-only with concrete triggering cases and saves findings to review.md using localized status markers.",
+        "Performs Pass 1 strictly read-only with concrete triggering cases, names standard engineering/craft terms paired with plain-language impact when applicable, and saves findings to review.md using localized status markers.",
         "In Pass 2, transitions back to `in_progress` (not `ready_to_archive`) because M2 tasks remain unchecked."
       ]
     },
