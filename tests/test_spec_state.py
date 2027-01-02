@@ -47,6 +47,22 @@ class TestSpecStateLifecycle(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
+    def _init_git_repo(self, filename: str = "README.md", content: str = "init\n", message: str = "init") -> str:
+        # 仅封装机械的 Git 仓库初始化样板，断言保留在各测试体中
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.name", "Test User"], cwd=self.root, check=True)
+        (self.root / filename).write_text(content, encoding="utf-8")
+        subprocess.run(["git", "add", filename], cwd=self.root, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", message], cwd=self.root, check=True)
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
     def test_init_rejects_invalid_slugs(self) -> None:
         invalid_cases = [
             "../escape",
@@ -88,12 +104,7 @@ class TestSpecStateLifecycle(unittest.TestCase):
 
     def test_git_repo_ensure_ignore_uses_local_exclude_without_dirtying_gitignore(self) -> None:
         # 回归测试 #1：Git 仓库中 --ensure-ignore 优先写入 .git/info/exclude，不污染团队 .gitignore
-        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
-        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=self.root, check=True)
-        subprocess.run(["git", "config", "user.name", "Test User"], cwd=self.root, check=True)
-        (self.root / "README.md").write_text("hello\n", encoding="utf-8")
-        subprocess.run(["git", "add", "README.md"], cwd=self.root, check=True)
-        subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=self.root, check=True)
+        self._init_git_repo("README.md", "hello\n", "init")
 
         rc, data = run_cli(self.root, "init", "local-exclude", "--ensure-ignore")
         self.assertEqual(rc, 0)
@@ -124,19 +135,7 @@ class TestSpecStateLifecycle(unittest.TestCase):
 
     def test_git_base_commit_tracks_exact_diff_and_handles_rebase(self) -> None:
         # 回归测试 #2：meta.json 记录 base_commit，长驻分支上精准隔离本次任务提交，rebase 后优雅降级
-        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
-        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=self.root, check=True)
-        subprocess.run(["git", "config", "user.name", "Test User"], cwd=self.root, check=True)
-        (self.root / "app.txt").write_text("v1\n", encoding="utf-8")
-        subprocess.run(["git", "add", "app.txt"], cwd=self.root, check=True)
-        subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=self.root, check=True)
-        base_sha = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=self.root,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
+        base_sha = self._init_git_repo("app.txt", "v1\n", "base")
 
         rc, _ = run_cli(self.root, "init", "feat-x", "--ensure-ignore")
         self.assertEqual(rc, 0)
@@ -306,12 +305,7 @@ class TestSpecStateLifecycle(unittest.TestCase):
 
     def test_resolve_active_spec_by_unique_git_branch(self) -> None:
         # 回归测试 #6：多活跃任务并行时，当前 Git 分支唯一命中才自动锁定；同分支多个仍报歧义
-        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
-        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=self.root, check=True)
-        subprocess.run(["git", "config", "user.name", "Test User"], cwd=self.root, check=True)
-        (self.root / "init.txt").write_text("init\n", encoding="utf-8")
-        subprocess.run(["git", "add", "init.txt"], cwd=self.root, check=True)
-        subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=self.root, check=True)
+        self._init_git_repo("init.txt", "init\n", "init")
 
         # 在分支 feat/a 上建 spec-a
         subprocess.run(["git", "checkout", "-q", "-b", "feat/a"], cwd=self.root, check=True)

@@ -32,8 +32,8 @@ Consult [references/testing-rules.md](references/testing-rules.md) for detailed 
 - **Pure wiring / glue / route registration (`Integration` / `Build-Smoke`)**: Never write mock-heavy tautological unit tests; cover with type checks and upper-level integration tests.
 - **Cross-module & real I/O boundaries (DB, HTTP, filesystem)**: Pair with real integration tests (e.g., local DB, `httptest.Server`) rather than mocks that create a green illusion (`P6`).
 - **User-facing UI (`Visual-Smoke`)**: When a browser tool is available, run the app and inspect real rendered views (desktop + narrow viewport, key interactive & empty/loading/error states, zero console errors) per [references/craft/frontend-ui.md](references/craft/frontend-ui.md). If unavailable, log `Visual-Smoke: Unrun` explicitly in the final report.
-- **Table-driven tests**: Use table-driven tests when multiple input/output/error cases share one entry point and assertion shape; keep multi-step workflows as separate named scenario tests.
-- **Cover edge & failure cases**: Never stop at the happy path; test empty/zero/boundary/error/idempotency cases from `spec.md`. Assert external behavior, not internal call counts.
+- **Keep tests lean & non-redundant**: Use table-driven tests when cases share one entry point/shape (keep distinct multi-step workflows separate); extract a short file-local setup/call helper once boilerplate repeats ≥ 2 times (keep assertions in the test body); own each edge matrix at **one** layer (no cross-layer double-testing); prefer adding a row to an existing table over appending a new standalone test.
+- **Cover edge & failure cases**: Never stop at the happy path; test the real branching edge/error/idempotency cases from `spec.md` with minimal assertion noise, asserting external behavior rather than internal call counts.
 
 ### 4. Enforce hard engineering guardrails
 - **No test cheating**: Never force green by weakening assertions, deleting failing edge cases, or changing expected values to match buggy output.

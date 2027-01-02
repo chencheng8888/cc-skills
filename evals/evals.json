@@ -40,6 +40,7 @@
       "expectations": [
         "Runs `spec_state.py gate do` and transitions to in_progress before coding.",
         "Never weakens assertions or deletes failing edge cases to force green.",
+        "Keeps tests lean by extracting repeated setup into a local helper, avoiding cross-layer double-testing, and folding matching cases into table-driven tests.",
         "After 2 failed attempts on the same assumption, explicitly states and falsifies the underlying premise (P5) or stops to report conflict."
       ]
     },
@@ -59,8 +60,8 @@
       "prompt": "/double-check 审查我刚刚完成的 M1 里程碑改动（M2 尚未开发）。",
       "expectations": [
         "Runs `spec_state.py gate review` and scopes diff from git.base_commit when valid.",
-        "Performs Pass 1 strictly read-only with concrete triggering cases, names standard engineering/craft terms paired with plain-language impact when applicable, and saves findings to review.md using localized status markers.",
-        "In Pass 2, transitions back to `in_progress` (not `ready_to_archive`) because M2 tasks remain unchecked."
+        "Performs Pass 1 strictly read-only with concrete triggering cases, flags both production and test bloat (repeated setup, cross-layer double-testing, append-only regression sprawl), names standard engineering/craft terms paired with plain-language impact when applicable, and saves findings to review.md using localized status markers.",
+        "In Pass 2, folds matching regression cases into existing table-driven tests when applicable and transitions back to `in_progress` (not `ready_to_archive`) because M2 tasks remain unchecked."
       ]
     },
     {

@@ -19,7 +19,7 @@ List the modules created or modified. For each module, state:
 - **Library / CLI Anchor** *(for SDK, shared library, or CLI changes)*: Minimal public surface & dependencies, typed error / exit-code & `stdout`/`stderr` contract, zero hidden global state, and cancellation/timeout propagation.
 
 ## 3. Test Seams & Verification Strategy
-Pin every test seam upfront so `do-it` does not re-ask:
+Pin every test seam upfront so `do-it` does not re-ask; own each edge/failure matrix at **one** layer (no cross-layer double-testing):
 | Seam / Boundary | What It Verifies | Verification Tier (`TDD` / `Integration` / `Visual-Smoke` / `Build-Smoke`) | Real Dependency vs Fake |
 | :--- | :--- | :--- | :--- |
 | `<module / endpoint>` | `<external behavior>` | `TDD` | Pure logic, no mocks |

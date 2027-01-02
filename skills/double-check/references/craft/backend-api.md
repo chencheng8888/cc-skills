@@ -41,7 +41,7 @@ Reject common "blank-slate AI" backend flaws:
 ## 4. Real Integration Verification (`do-it` & `double-check`)
 
 Unit tests over mocked repositories do **not** prove an API or query actually works (`P6`).
-- Exercise real transport + persistence boundaries (`httptest.Server`, local DB, or ephemeral test containers) to verify:
+- Exercise real transport + persistence boundaries (`httptest.Server`, local DB, or ephemeral test containers) **only for the contract surfaces this change actually touches** — do not duplicate a full validation matrix already covered at a pure unit seam:
   1. Real JSON/Protobuf wire serialization, field tags, and required/optional validation errors.
   2. Accurate status codes and structured error bodies for invalid input, authz denial, not-found, and conflict cases.
   3. Server-side pagination boundaries (empty set, page 1, last page, oversized `page_size` clamping, stable sort).

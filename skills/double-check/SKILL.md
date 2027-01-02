@@ -35,7 +35,7 @@ Whenever the host supports subagents, spawn **two independent fresh-context suba
     4. **Missing Test on Risky Logic** (untested branch, parser, money/security/write path, bug fix, or missing real artifact proof `P6`)
     5. **Performance** (meaningful slowdowns)
     6. **UX / Domain Craft & Principles** (concrete violations of matched `craft/*.md` or `principles.md`: AI-slop clichés, missing empty/loading/error states, mixed UI libraries, unverified component APIs, broken visual alignment, non-idempotent retries, or API contract/pagination violations)
-    7. **Lean & Repo Standards** (dead code, speculative abstractions/YAGNI, reinvented repo helpers, high reader load `P7`, functions mixing unrelated jobs, or violations of documented repo standards)
+    7. **Lean & Repo Standards** (dead code, speculative abstractions/YAGNI, reinvented repo helpers, high reader load `P7`, functions mixing unrelated jobs, **test bloat** — repeated setup ≥ 2 times without a local helper, cross-layer double-testing of the same matrix, vertical sprawl that belongs in a table, or append-only fragmented regression tests — or violations of documented repo standards)
 
 ### 3. Apply the noise filter & write `review.md`
 Before reporting any finding, verify:
@@ -50,7 +50,7 @@ Present the report concisely and **STOP** — never modify code in Pass 1. Let t
 ## Pass 2: Fix & Tracked Verification (Only After Confirmation)
 
 1. For each approved finding:
-   - Reproduce bugs/gaps with a genuine red test first, apply the smallest root-cause fix, and verify green.
+   - Reproduce bugs/gaps with a genuine red test first (**prefer adding a row to an existing table-driven test and reusing local helpers** over appending a brand-new standalone function), apply the smallest root-cause fix, and verify green.
    - Re-run the full verification suite (tests, type-check, lint/build).
 2. Update `.specs/<slug>/review.md` (if `spec_linked`): mark each finding resolved (`- **Status**: FIXED` / `SKIPPED` / `WONTFIX`, or localized `- **状态**：已修复` / `已跳过` / `不修复`) with file link and test evidence.
 3. Update workflow state (if `spec_linked`):

@@ -37,6 +37,6 @@ Reject common library and CLI flaws:
 
 ## 4. Real Black-Box Verification (`do-it` & `double-check`)
 
-Internal white-box unit tests alone do **not** prove the public contract works (`P6`).
+Internal white-box unit tests alone do **not** prove the public contract works (`P6`). Verify only the contract surfaces this change actually touches without duplicating an exhaustive parameter matrix already covered at a pure logic seam:
 - **Libraries / SDKs**: Test from an external consumer package (or strictly through public exports) covering happy path, typed error matching, cancellation/timeout, and resource cleanup.
 - **CLIs / scripts**: Invoke the real command as a subprocess with representative valid, invalid, and edge-case arguments; assert exact exit code, `stdout` schema, `stderr` diagnostics, and resulting filesystem state in a temp directory.
