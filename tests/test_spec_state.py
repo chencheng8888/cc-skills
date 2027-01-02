@@ -64,7 +64,8 @@ class TestSpecStateLifecycle(unittest.TestCase):
                 self.assertFalse(data["ok"])
 
     def test_init_and_gitignore_idempotency(self) -> None:
-        rc, data = run_cli(self.root, "init", "auth-flow", "--title", "Auth Flow", "--ensure-gitignore")
+        # 非 Git 目录下 --ensure-ignore 退回 .gitignore，且重复执行幂等
+        rc, data = run_cli(self.root, "init", "auth-flow", "--title", "Auth Flow", "--ensure-ignore")
         self.assertEqual(rc, 0)
         self.assertTrue(data["ok"])
         self.assertTrue(data["gitignore_ignored"])
@@ -77,12 +78,91 @@ class TestSpecStateLifecycle(unittest.TestCase):
         self.assertFalse(data_dup["ok"])
 
         # 第二次建新任务时 .gitignore 不应重复追加 .specs/
-        rc2, data2 = run_cli(self.root, "init", "billing", "--ensure-gitignore")
+        rc2, data2 = run_cli(self.root, "init", "billing", "--ensure-ignore")
         self.assertEqual(rc2, 0)
         self.assertTrue(data2["gitignore_ignored"])
         self.assertFalse(data2["gitignore_updated"])
         gitignore_text = (self.root / ".gitignore").read_text(encoding="utf-8")
         self.assertEqual(gitignore_text.count(".specs/"), 1)
+
+    def test_git_repo_ensure_ignore_uses_local_exclude_without_dirtying_gitignore(self) -> None:
+        # 回归测试 #1：Git 仓库中 --ensure-ignore 优先写入 .git/info/exclude，不污染团队 .gitignore
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.name", "Test User"], cwd=self.root, check=True)
+        (self.root / "README.md").write_text("hello\n", encoding="utf-8")
+        subprocess.run(["git", "add", "README.md"], cwd=self.root, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=self.root, check=True)
+
+        rc, data = run_cli(self.root, "init", "local-exclude", "--ensure-ignore")
+        self.assertEqual(rc, 0)
+        self.assertTrue(data["gitignore_ignored"])
+        self.assertTrue(data["gitignore_updated"])
+        self.assertFalse((self.root / ".gitignore").exists())
+        exclude_file = self.root / ".git" / "info" / "exclude"
+        self.assertIn(".specs/", exclude_file.read_text(encoding="utf-8"))
+
+        # 工作区应保持干净（.specs/ 已被本地 exclude 忽略且未改动团队 .gitignore）
+        status = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(status.stdout.strip(), "")
+
+        # 显式传 --ensure-gitignore 在未忽略的新仓库中仍兼容写入 .gitignore
+        with tempfile.TemporaryDirectory() as tmp2:
+            repo2 = Path(tmp2)
+            subprocess.run(["git", "init", "-q"], cwd=repo2, check=True)
+            rc_gi, data_gi = run_cli(repo2, "init", "explicit-gi", "--ensure-gitignore")
+            self.assertEqual(rc_gi, 0)
+            self.assertTrue(data_gi["gitignore_updated"])
+            self.assertIn(".specs/", (repo2 / ".gitignore").read_text(encoding="utf-8"))
+
+    def test_git_base_commit_tracks_exact_diff_and_handles_rebase(self) -> None:
+        # 回归测试 #2：meta.json 记录 base_commit，长驻分支上精准隔离本次任务提交，rebase 后优雅降级
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "user.name", "Test User"], cwd=self.root, check=True)
+        (self.root / "app.txt").write_text("v1\n", encoding="utf-8")
+        subprocess.run(["git", "add", "app.txt"], cwd=self.root, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=self.root, check=True)
+        base_sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+        rc, _ = run_cli(self.root, "init", "feat-x", "--ensure-ignore")
+        self.assertEqual(rc, 0)
+
+        # 任务开始后产生新提交，再经过 transition in_progress 不应覆盖原 base_commit
+        (self.root / "app.txt").write_text("v2\n", encoding="utf-8")
+        subprocess.run(["git", "add", "app.txt"], cwd=self.root, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "feat work"], cwd=self.root, check=True)
+
+        run_cli(self.root, "transition", "in_progress", "--slug", "feat-x")
+        rc, data = run_cli(self.root, "gate", "review", "--slug", "feat-x")
+        self.assertEqual(rc, 0)
+        self.assertEqual(data["mode"], "spec_linked")
+        self.assertEqual(data["task"]["base_commit"], base_sha)
+        self.assertTrue(data["git"]["base_commit_valid"])
+        self.assertEqual(data["git"]["committed_since_base"], 1)
+        self.assertTrue(data["git"]["has_changes"])
+        self.assertEqual(data["git"]["diff_command_hint"], f"git diff {base_sha}")
+
+        # 模拟历史改写导致 base_commit 不再是 HEAD 祖先：必须标记 base_commit_valid=False 而非报错
+        meta_path = self.root / ".specs" / "feat-x" / "meta.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["base_commit"] = "0" * 40
+        meta_path.write_text(json.dumps(meta), encoding="utf-8")
+        rc_bad, data_bad = run_cli(self.root, "gate", "review", "--slug", "feat-x")
+        self.assertEqual(rc_bad, 0)
+        self.assertFalse(data_bad["git"]["base_commit_valid"])
 
     def test_full_end_to_end_gate_and_archive_flow(self) -> None:
         # 1. 无活跃任务时，review 应优雅降级为 standalone，其余阶段应拦住
@@ -193,15 +273,21 @@ class TestSpecStateLifecycle(unittest.TestCase):
         self.assertEqual(data["task"]["slug"], "feat-a")
 
     def test_review_status_supports_localized_chinese_and_english_markers(self) -> None:
-        # 回归测试：本地化后的中文审查状态标记必须被归档门禁准确识别
+        # 回归测试：本地化后的中文/英文/带反引号审查状态标记必须被归档门禁准确识别
         cases = [
-            ("- **状态**：待修复\n", 1, 0),
-            ("- **状态**: 未修复\n", 1, 0),
-            ("- **状态**：OPEN\n", 1, 0),
-            ("- **状态**：已修复\n- **状态**：已跳过\n- **状态**：不修复\n", 0, 3),
-            ("- **Status**: OPEN\n- **Status**: FIXED\n", 1, 1),
+            ("### 1. A\n- **状态**：待修复\n", 1, 0, 0),
+            ("### 1. A\n- **状态**: 未修复\n", 1, 0, 0),
+            ("### 1. A\n- **状态**：`待处理`\n", 1, 0, 0),
+            ("### 1. A\n- **状态**：`OPEN`\n", 1, 0, 0),
+            (
+                "### 1. A\n- **状态**：已修复\n### 2. B\n- **状态**：`已跳过`\n### 3. C\n- **状态**：不修复\n",
+                0,
+                3,
+                0,
+            ),
+            ("### 1. A\n- **Status**: OPEN\n### 2. B\n- **Status**: FIXED\n", 1, 1, 0),
         ]
-        for idx, (content, expected_open, expected_resolved) in enumerate(cases):
+        for idx, (content, expected_open, expected_resolved, expected_unparsed) in enumerate(cases):
             slug = f"loc-review-{idx}"
             with self.subTest(slug=slug, content=content.strip()):
                 rc, _ = run_cli(self.root, "init", slug)
@@ -213,15 +299,43 @@ class TestSpecStateLifecycle(unittest.TestCase):
                 self.assertEqual(rc, 0)
                 self.assertEqual(
                     data["active"][0]["review_progress"],
-                    {"open": expected_open, "resolved": expected_resolved},
+                    {
+                        "open": expected_open,
+                        "resolved": expected_resolved,
+                        "headings": expected_open + expected_resolved + expected_unparsed,
+                        "unparsed": expected_unparsed,
+                    },
                 )
 
                 rc_gate, gate_data = run_cli(self.root, "gate", "archive", "--slug", slug)
-                if expected_open > 0:
+                if expected_open > 0 or expected_unparsed > 0:
                     self.assertEqual(rc_gate, 1)
                     self.assertTrue(gate_data["requires_confirmation"])
                 else:
                     self.assertEqual(rc_gate, 0)
+
+    def test_review_fail_closed_blocks_unparsed_finding_markers(self) -> None:
+        # 回归测试 #3：存在编号发现项但状态标记无法识别时，归档门禁必须 Fail-Closed 拦截而非静默放行
+        rc, _ = run_cli(self.root, "init", "unparsed-review")
+        self.assertEqual(rc, 0)
+        task_dir = self.root / ".specs" / "unparsed-review"
+        (task_dir / "review.md").write_text(
+            "### 1. Real bug\n- **Status**: FIXED\n\n### 2. Unknown marker\n- **State**: PENDING\n",
+            encoding="utf-8",
+        )
+
+        rc, data = run_cli(self.root, "gate", "archive", "--slug", "unparsed-review")
+        self.assertEqual(rc, 1)
+        self.assertTrue(data["requires_confirmation"])
+        self.assertEqual(data["task"]["review_progress"]["unparsed"], 1)
+
+        rc_arch, arch_data = run_cli(self.root, "archive", "--slug", "unparsed-review")
+        self.assertEqual(rc_arch, 1)
+        self.assertTrue(arch_data["requires_confirmation"])
+
+        # 用户确认后传入 --force 仍可归档
+        rc_force, _ = run_cli(self.root, "archive", "--slug", "unparsed-review", "--force")
+        self.assertEqual(rc_force, 0)
 
 
 class TestRepositorySkillInvariants(unittest.TestCase):
@@ -304,6 +418,39 @@ class TestRepositorySkillInvariants(unittest.TestCase):
                         canonical_bytes,
                         f"{copy_path} drifted from {canonical_path}",
                     )
+
+    def test_sync_script_check_and_eval_scenarios_are_valid(self) -> None:
+        # 校验同步脚本与 CI 文件存在且 --check 通过
+        sync_script = REPO_ROOT / "scripts" / "sync_shared.py"
+        ci_workflow = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+        self.assertTrue(sync_script.is_file())
+        self.assertTrue(ci_workflow.is_file())
+        proc = subprocess.run(
+            [sys.executable, str(sync_script), "--check"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"sync_shared.py --check failed:\n{proc.stderr}")
+
+        # 校验行为回归评测集格式合法且覆盖全部 5 个 skill
+        evals_path = REPO_ROOT / "evals" / "evals.json"
+        self.assertTrue(evals_path.is_file())
+        payload = json.loads(evals_path.read_text(encoding="utf-8"))
+        evals = payload.get("evals", [])
+        self.assertGreaterEqual(len(evals), len(SKILL_NAMES))
+        seen_ids: set[str] = set()
+        covered_skills: set[str] = set()
+        for item in evals:
+            eval_id = item["id"]
+            self.assertNotIn(eval_id, seen_ids)
+            seen_ids.add(eval_id)
+            self.assertIn(item["skill"], SKILL_NAMES)
+            covered_skills.add(item["skill"])
+            self.assertTrue(item["prompt"].strip())
+            self.assertGreaterEqual(len(item["expectations"]), 2)
+        self.assertEqual(covered_skills, set(SKILL_NAMES))
 
 
 if __name__ == "__main__":

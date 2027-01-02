@@ -32,9 +32,9 @@ Follow these interview rules so the user stays focused and never gets interrogat
 As soon as core boundaries converge, do not wait for the user to remind you to write it down:
 1. Choose a short kebab-case `<slug>` and run:
    ```bash
-   python3 <skill-dir>/scripts/spec_state.py init <slug> --title "<Title>" --ensure-gitignore
+   python3 <skill-dir>/scripts/spec_state.py init <slug> --title "<Title>" --ensure-ignore
    ```
-   (If continuing an existing draft, reuse its slug.)
+   (Uses `.git/info/exclude` in Git repos so team `.gitignore` stays clean; falls back to `.gitignore` outside Git. If continuing an existing draft, reuse its slug.)
 2. Write `.specs/<slug>/spec.md` following [references/spec-template.md](references/spec-template.md). Write like a crisp engineering PRD + light technical spec — avoid verbose `As a... I want...` user story boilerplate.
 3. Present the file path, a concise summary of key decisions and **Assumptions & Defaults**, and ask the user to approve or request edits.
 

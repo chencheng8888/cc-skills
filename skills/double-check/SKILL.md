@@ -17,7 +17,7 @@ python3 <skill-dir>/scripts/spec_state.py gate review [--slug <slug>]
 ```
 - `mode: "spec_linked"`: Load `.specs/<slug>/spec.md`, `design.md` (if present), and `tasks.md`.
 - `mode: "standalone"`: No active `.specs/` task exists — run the **Engineering & Lean** axis only and state clearly that no Spec was attached.
-- **Diff target**: Default to uncommitted changes plus the current branch diff against its base branch (or the explicit commit/branch/PR the user named). Verify the diff is non-empty before spawning reviewers.
+- **Diff target**: When `mode: "spec_linked"` and `git.base_commit_valid` is `true`, scope the diff from `git.base_commit` to the current working tree (`git diff <base_commit>` plus untracked files) so earlier unrelated commits on long-lived branches are excluded. Otherwise (standalone mode, or after a rebase invalidates `base_commit`), default to uncommitted changes plus the current branch diff against its base branch (or the explicit commit/branch/PR the user named). Verify the diff is non-empty before spawning reviewers.
 
 ### 2. Run both axes in parallel with fresh context
 Whenever the host supports subagents, spawn **two independent fresh-context subagents in parallel** so implementation bias does not leak into review (if subagents are unavailable, run the two passes sequentially with explicit separation):
@@ -52,10 +52,15 @@ Present the report concisely and **STOP** — never modify code in Pass 1. Let t
    - Reproduce bugs/gaps with a genuine red test first, apply the smallest root-cause fix, and verify green.
    - Re-run the full verification suite (tests, type-check, lint/build).
 2. Update `.specs/<slug>/review.md` (if `spec_linked`): mark each finding resolved (`- **Status**: FIXED` / `SKIPPED` / `WONTFIX`, or localized `- **状态**：已修复` / `已跳过` / `不修复`) with file link and test evidence.
-3. If no `OPEN` findings remain, run:
-   ```bash
-   python3 <skill-dir>/scripts/spec_state.py transition ready_to_archive --slug <slug>
-   ```
+3. Update workflow state (if `spec_linked`):
+   - Only when no `OPEN` or unparsed findings remain **and** `tasks.md` has zero unchecked `- [ ]` tasks, run:
+     ```bash
+     python3 <skill-dir>/scripts/spec_state.py transition ready_to_archive --slug <slug>
+     ```
+   - If unchecked milestones remain in `tasks.md` (incremental milestone review), transition back to `in_progress` instead:
+     ```bash
+     python3 <skill-dir>/scripts/spec_state.py transition in_progress --slug <slug>
+     ```
 
 ## Completion criterion
 

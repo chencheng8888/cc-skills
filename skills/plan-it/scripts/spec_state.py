@@ -36,13 +36,15 @@ VALID_STATUSES = (
 SLUG_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 TASK_CHECKED_RE = re.compile(r"^\s*[-*]\s+\[[xX]\]\s+", re.MULTILINE)
 TASK_UNCHECKED_RE = re.compile(r"^\s*[-*]\s+\[\s\]\s+", re.MULTILINE)
-# 审查发现项的状态标记，同时兼容中英文标签与全/半角冒号，供 double-check 回写与归档门禁解析
+# 发现项三级标题（如 ### 1. Title），用于与已解析的状态标记做 Fail-Closed 交叉校验
+REVIEW_FINDING_HEADING_RE = re.compile(r"^\s*###\s+\d+\.\s+", re.MULTILINE)
+# 审查发现项的状态标记，同时兼容中英文标签、全/半角冒号与反引号包裹，供 double-check 回写与归档门禁解析
 REVIEW_OPEN_RE = re.compile(
-    r"^\s*[-*]\s+\*\*(?:Status|状态)\*\*\s*[:：]\s*(?:OPEN\b|待修复|未修复)",
+    r"^\s*[-*]\s+\*\*(?:Status|状态)\*\*\s*[:：]\s*`?(?:OPEN\b|待修复|未修复|待处理)`?",
     re.MULTILINE | re.IGNORECASE,
 )
 REVIEW_RESOLVED_RE = re.compile(
-    r"^\s*[-*]\s+\*\*(?:Status|状态)\*\*\s*[:：]\s*(?:(?:FIXED|SKIPPED|WONTFIX)\b|已修复|已跳过|不修复)",
+    r"^\s*[-*]\s+\*\*(?:Status|状态)\*\*\s*[:：]\s*`?(?:(?:FIXED|SKIPPED|WONTFIX)\b|已修复|已跳过|不修复|忽略)`?",
     re.MULTILINE | re.IGNORECASE,
 )
 
@@ -88,13 +90,37 @@ def read_meta(task_dir: Path) -> dict[str, Any]:
     return json.loads(meta_path.read_text(encoding="utf-8"))
 
 
+def git_exclude_path(root: Path) -> Path | None:
+    if not (root / ".git").exists():
+        return None
+    # 使用 --git-path 兼容普通仓库与 git worktree，避免写脏团队共用的 .gitignore
+    res = subprocess.run(
+        ["git", "rev-parse", "--git-path", "info/exclude"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0 or not res.stdout.strip():
+        return None
+    return (root / res.stdout.strip()).resolve()
+
+
+def _file_ignores_specs(path: Path | None) -> bool:
+    if not path or not path.is_file():
+        return False
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if line in {".specs", ".specs/", "/.specs", "/.specs/"}:
+            return True
+    return False
+
+
 def is_specs_ignored(root: Path) -> bool:
-    gitignore = root / ".gitignore"
-    if gitignore.is_file():
-        for raw_line in gitignore.read_text(encoding="utf-8").splitlines():
-            line = raw_line.strip()
-            if line in {".specs", ".specs/", "/.specs", "/.specs/"}:
-                return True
+    if _file_ignores_specs(root / ".gitignore"):
+        return True
+    if _file_ignores_specs(git_exclude_path(root)):
+        return True
     if (root / ".git").exists():
         res = subprocess.run(
             ["git", "check-ignore", "-q", SPECS_DIR_NAME],
@@ -107,19 +133,26 @@ def is_specs_ignored(root: Path) -> bool:
     return False
 
 
-def ensure_gitignore(root: Path) -> bool:
-    if is_specs_ignored(root):
-        return False
-    gitignore = root / ".gitignore"
+def _append_specs_ignore(target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
     entry = "# Local SDD workflow artifacts (cc-skills)\n.specs/\n"
-    if gitignore.is_file():
-        existing = gitignore.read_text(encoding="utf-8")
+    if target.is_file():
+        existing = target.read_text(encoding="utf-8")
         prefix = "" if (not existing or existing.endswith("\n")) else "\n"
         sep = "\n" if existing.strip() else ""
-        gitignore.write_text(existing + prefix + sep + entry, encoding="utf-8")
+        target.write_text(existing + prefix + sep + entry, encoding="utf-8")
     else:
-        gitignore.write_text(entry, encoding="utf-8")
-    return True
+        target.write_text(entry, encoding="utf-8")
+
+
+def ensure_ignore(root: Path, *, use_gitignore: bool = False) -> tuple[bool, str | None]:
+    if is_specs_ignored(root):
+        return False, "already_ignored"
+    # Git 仓库默认优先写入本机独享的 .git/info/exclude，不污染团队 .gitignore；非 Git 目录退回 .gitignore
+    exclude = None if use_gitignore else git_exclude_path(root)
+    target = exclude if exclude is not None else (root / ".gitignore")
+    _append_specs_ignore(target)
+    return True, str(target)
 
 
 def inspect_task(task_dir: Path) -> dict[str, Any]:
@@ -141,16 +174,21 @@ def inspect_task(task_dir: Path) -> dict[str, Any]:
 
     open_findings = 0
     resolved_findings = 0
+    finding_headings = 0
     if review_path.is_file():
         review_text = review_path.read_text(encoding="utf-8")
         open_findings = len(REVIEW_OPEN_RE.findall(review_text))
         resolved_findings = len(REVIEW_RESOLVED_RE.findall(review_text))
+        finding_headings = len(REVIEW_FINDING_HEADING_RE.findall(review_text))
+    unparsed_findings = max(0, finding_headings - (open_findings + resolved_findings))
 
     return {
         "slug": meta.get("slug", task_dir.name),
         "title": meta.get("title", task_dir.name),
         "status": meta.get("status", "unknown"),
         "dir": str(task_dir),
+        "branch": meta.get("branch"),
+        "base_commit": meta.get("base_commit"),
         "created_at": meta.get("created_at"),
         "updated_at": meta.get("updated_at"),
         "files": {
@@ -167,6 +205,8 @@ def inspect_task(task_dir: Path) -> dict[str, Any]:
         "review_progress": {
             "open": open_findings,
             "resolved": resolved_findings,
+            "headings": finding_headings,
+            "unparsed": unparsed_findings,
         },
     }
 
@@ -201,9 +241,9 @@ def resolve_task_dir(root: Path, slug: str | None) -> tuple[Path | None, str | N
     return active[0], None, slugs
 
 
-def git_change_summary(root: Path) -> dict[str, Any]:
+def git_head_info(root: Path) -> tuple[str | None, str | None]:
     if not (root / ".git").exists():
-        return {"is_git_repo": False}
+        return None, None
     branch = subprocess.run(
         ["git", "rev-parse", "--abbrev-ref", "HEAD"],
         cwd=root,
@@ -211,6 +251,23 @@ def git_change_summary(root: Path) -> dict[str, Any]:
         text=True,
         check=False,
     )
+    head = subprocess.run(
+        ["git", "rev-parse", "--verify", "HEAD"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return (
+        branch.stdout.strip() if branch.returncode == 0 else None,
+        head.stdout.strip() if head.returncode == 0 else None,
+    )
+
+
+def git_change_summary(root: Path, base_commit: str | None = None) -> dict[str, Any]:
+    if not (root / ".git").exists():
+        return {"is_git_repo": False}
+    branch, head_commit = git_head_info(root)
     status = subprocess.run(
         ["git", "status", "--porcelain"],
         cwd=root,
@@ -219,10 +276,43 @@ def git_change_summary(root: Path) -> dict[str, Any]:
         check=False,
     )
     dirty_files = [line for line in status.stdout.splitlines() if line.strip()]
+    uncommitted_count = len(dirty_files)
+
+    # 用 merge-base --is-ancestor 校验 base_commit 仍在线性历史上，避免 rebase 改写历史后误算 diff
+    base_commit_valid = False
+    committed_since_base: int | None = None
+    diff_command_hint: str | None = None
+    if base_commit and head_commit:
+        anc = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", base_commit, "HEAD"],
+            cwd=root,
+            capture_output=True,
+            check=False,
+        )
+        if anc.returncode == 0:
+            base_commit_valid = True
+            cnt = subprocess.run(
+                ["git", "rev-list", "--count", f"{base_commit}..HEAD"],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if cnt.returncode == 0 and cnt.stdout.strip().isdigit():
+                committed_since_base = int(cnt.stdout.strip())
+            diff_command_hint = f"git diff {base_commit}"
+
+    has_changes = (uncommitted_count > 0) or bool(committed_since_base and committed_since_base > 0)
     return {
         "is_git_repo": True,
-        "branch": branch.stdout.strip() if branch.returncode == 0 else None,
-        "uncommitted_count": len(dirty_files),
+        "branch": branch,
+        "head_commit": head_commit,
+        "base_commit": base_commit,
+        "base_commit_valid": base_commit_valid,
+        "committed_since_base": committed_since_base,
+        "uncommitted_count": uncommitted_count,
+        "has_changes": has_changes,
+        "diff_command_hint": diff_command_hint,
     }
 
 
@@ -246,11 +336,14 @@ def cmd_init(args: argparse.Namespace, root: Path) -> int:
 
     task_dir.mkdir(parents=True, exist_ok=False)
     ts = now_iso()
+    branch, head_commit = git_head_info(root)
     meta = {
         "schema_version": 1,
         "slug": slug,
         "title": args.title or slug,
         "status": "spec_draft",
+        "branch": branch,
+        "base_commit": head_commit,
         "created_at": ts,
         "updated_at": ts,
         "artifacts": {
@@ -263,8 +356,11 @@ def cmd_init(args: argparse.Namespace, root: Path) -> int:
     write_json_atomic(task_dir / META_FILE_NAME, meta)
 
     gitignore_updated = False
+    ignore_target: str | None = None
     if args.ensure_gitignore:
-        gitignore_updated = ensure_gitignore(root)
+        gitignore_updated, ignore_target = ensure_ignore(root, use_gitignore=True)
+    elif args.ensure_ignore:
+        gitignore_updated, ignore_target = ensure_ignore(root, use_gitignore=False)
     ignored = is_specs_ignored(root)
 
     return emit(
@@ -274,8 +370,11 @@ def cmd_init(args: argparse.Namespace, root: Path) -> int:
             "dir": str(task_dir),
             "spec_path": str(task_dir / "spec.md"),
             "status": "spec_draft",
+            "branch": branch,
+            "base_commit": head_commit,
             "gitignore_ignored": ignored,
             "gitignore_updated": gitignore_updated,
+            "ignore_target": ignore_target,
         },
         0,
     )
@@ -335,6 +434,13 @@ def cmd_transition(args: argparse.Namespace, root: Path) -> int:
     meta = read_meta(task_dir)
     prev_status = meta.get("status")
     meta["status"] = args.status
+    # 若初始化时仓库尚无 commit，进入实现阶段时补录 base_commit，已存在则绝不覆盖以保住初始基线
+    if args.status == "in_progress":
+        branch, head_commit = git_head_info(root)
+        if not meta.get("base_commit") and head_commit:
+            meta["base_commit"] = head_commit
+        if not meta.get("branch") and branch:
+            meta["branch"] = branch
     meta["updated_at"] = now_iso()
     write_json_atomic(task_dir / META_FILE_NAME, meta)
     return emit(
@@ -437,7 +543,7 @@ def cmd_gate(args: argparse.Namespace, root: Path) -> int:
                 "stage": "review",
                 "mode": "spec_linked",
                 "task": info,
-                "git": git_change_summary(root),
+                "git": git_change_summary(root, base_commit=info.get("base_commit")),
             },
             0,
         )
@@ -445,11 +551,16 @@ def cmd_gate(args: argparse.Namespace, root: Path) -> int:
     if stage == "archive":
         pending = info["tasks_progress"]["pending"]
         open_findings = info["review_progress"]["open"]
+        unparsed_findings = info["review_progress"]["unparsed"]
         warnings: list[str] = []
         if pending > 0:
             warnings.append(f"{pending} task(s) in tasks.md are still unchecked.")
         if open_findings > 0:
             warnings.append(f"{open_findings} finding(s) in review.md are still OPEN.")
+        if unparsed_findings > 0:
+            warnings.append(
+                f"{unparsed_findings} finding(s) in review.md are missing a recognized status marker."
+            )
         if warnings:
             return emit(
                 {
@@ -478,14 +589,17 @@ def cmd_archive(args: argparse.Namespace, root: Path) -> int:
     info = inspect_task(task_dir)
     pending = info["tasks_progress"]["pending"]
     open_findings = info["review_progress"]["open"]
-    if not args.force and (pending > 0 or open_findings > 0):
+    unparsed_findings = info["review_progress"]["unparsed"]
+    if not args.force and (pending > 0 or open_findings > 0 or unparsed_findings > 0):
         return emit(
             {
                 "ok": False,
                 "requires_confirmation": True,
                 "error": (
-                    f"Cannot archive with {pending} unchecked task(s) and "
-                    f"{open_findings} OPEN review finding(s). Confirm with user and pass --force if intentional."
+                    f"Cannot archive with {pending} unchecked task(s), "
+                    f"{open_findings} OPEN review finding(s), and "
+                    f"{unparsed_findings} unparsed review finding(s). "
+                    "Confirm with user and pass --force if intentional."
                 ),
                 "task": info,
             },
@@ -532,9 +646,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("slug", help="Lowercase kebab-case task identifier")
     p_init.add_argument("--title", help="Human-readable task title")
     p_init.add_argument(
+        "--ensure-ignore",
+        action="store_true",
+        help="Ignore .specs/ locally via .git/info/exclude (or .gitignore if not a git repo)",
+    )
+    p_init.add_argument(
         "--ensure-gitignore",
         action="store_true",
-        help="Add .specs/ to root .gitignore if not already ignored",
+        help="Explicitly add .specs/ to root .gitignore if not already ignored",
     )
 
     p_status = sub.add_parser("status", help="Inspect active .specs/ tasks and progress")
